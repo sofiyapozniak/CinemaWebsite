@@ -275,7 +275,7 @@ function App() {
                         ) : error ? (
                             <p className="empty-message">{error}</p>
                         ) : visibleMovies.length > 0 ? (
-                            visibleMovies.map((movie, index) => (
+                                    visibleMovies.map((movie) => (
                                 <article className="movie-card" key={movie.id}>
                                     <div className="movie-poster">
                                         {movie.posterUrl && (
