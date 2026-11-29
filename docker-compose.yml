@@ -32,3 +32,17 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Database: "Host=db;Port=5432;Database=${POSTGRES_DB:-cinema};Username=${POSTGRES_USER:-cinema_user};Password=${POSTGRES_PASSWORD}"
+      Cors__AllowedOrigins__0: ${CLIENT_ORIGIN:-http://localhost:5173}
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    container_name: cinema_client
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
