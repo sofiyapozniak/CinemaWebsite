@@ -3,7 +3,9 @@ import AuthModal from './AuthModal'
 import './App.css'
 
 
-const API_URL = 'http://localhost:8080/api/Movies'
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
+const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
+const AUTH_API_URL = `${API_BASE_URL}/api/Auth`
 
 const banners = [
     {
@@ -56,7 +58,7 @@ function App() {
                 setLoading(true)
                 setError('')
 
-                const response = await fetch(API_URL)
+                const response = await fetch(MOVIES_API_URL)
 
                 if (!response.ok) {
                     throw new Error(`Ошибка сервера: ${response.status}`)
@@ -87,7 +89,7 @@ function App() {
             }
 
             try {
-                const response = await fetch('http://localhost:8080/api/Auth/me', {
+                const response = await fetch(`${AUTH_API_URL}/me`, {
                     headers: {
                         Authorization: `Bearer ${token}`,
                     },
