@@ -5,12 +5,18 @@ namespace CinemaWebsite.BLL.Features.Auth.DTOs;
 
 public class RegisterRequest
 {
-    [Required]
+    [Required(ErrorMessage = "Имя обязательно для заполнения.")]
     [MaxLength(100)]
+    [RegularExpression(
+        @"^[A-Za-zА-Яа-яЁё]+$",
+        ErrorMessage = "Имя должно содержать только русские или английские буквы.")]
     public string FirstName { get; set; } = null!;
 
-    [Required]
+    [Required(ErrorMessage = "Фамилия обязательна для заполнения.")]
     [MaxLength(100)]
+    [RegularExpression(
+        @"^[A-Za-zА-Яа-яЁё]+$",
+        ErrorMessage = "Фамилия должна содержать только русские или английские буквы.")]
     public string LastName { get; set; } = null!;
 
     [Required]

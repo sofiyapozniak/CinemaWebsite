@@ -5,11 +5,24 @@ using CinemaWebsite.DAL.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using CinemaWebsite.BLL.Features.Movies;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Controllers
 builder.Services.AddControllers();
+
+// CORS
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("ReactClient", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
@@ -77,6 +90,7 @@ builder.Services.AddSingleton(jwtOptions);
 
 // Authentication service
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IMoviesService, MoviesService>();
 
 // JWT authentication
 var signingKey = new SymmetricSecurityKey(
@@ -120,6 +134,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors("ReactClient");
 
 app.UseAuthentication();
 app.UseAuthorization();
