@@ -2,7 +2,6 @@
 import AuthModal from './AuthModal'
 import './App.css'
 
-
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
 const AUTH_API_URL = `${API_BASE_URL}/api/Auth`
@@ -28,15 +27,52 @@ const banners = [
     },
 ]
 
+const emptyMovie = {
+    title: '',
+    originalTitle: '',
+    description: '',
+    durationMin: '',
+    releaseYear: '',
+    country: '',
+    director: '',
+    ageRating: '0+',
+    actors: '',
+    posterUrl: '',
+    trailerUrl: '',
+    rentalStart: '',
+    rentalEnd: '',
+}
 
 function formatDuration(minutes) {
-    const hours = Math.floor(minutes / 60)
-    const remainingMinutes = minutes % 60
+    const value = Number(minutes)
+
+    if (!Number.isFinite(value) || value <= 0) return 'Не указана'
+
+    const hours = Math.floor(value / 60)
+    const remainingMinutes = value % 60
 
     if (hours === 0) return `${remainingMinutes} мин`
     if (remainingMinutes === 0) return `${hours} ч`
 
     return `${hours} ч ${remainingMinutes} мин`
+}
+
+function mapMovieToForm(movie) {
+    return {
+        title: movie.title ?? '',
+        originalTitle: movie.originalTitle ?? '',
+        description: movie.description ?? '',
+        durationMin: movie.durationMin ?? '',
+        releaseYear: movie.releaseYear ?? '',
+        country: movie.country ?? '',
+        director: movie.director ?? '',
+        ageRating: movie.ageRating ?? '0+',
+        actors: movie.actors ?? '',
+        posterUrl: movie.posterUrl ?? '',
+        trailerUrl: movie.trailerUrl ?? '',
+        rentalStart: movie.rentalStart?.slice(0, 10) ?? '',
+        rentalEnd: movie.rentalEnd?.slice(0, 10) ?? '',
+    }
 }
 
 function App() {
@@ -52,12 +88,54 @@ function App() {
     const [authOpen, setAuthOpen] = useState(false)
     const [currentUser, setCurrentUser] = useState(null)
 
-    useEffect(() => {
-        async function loadMovies() {
-            try {
-                setLoading(true)
-                setError('')
+    const [adminOpen, setAdminOpen] = useState(false)
+    const [formTarget, setFormTarget] = useState(null)
+    const [movieForm, setMovieForm] = useState(emptyMovie)
+    const [initialMovieForm, setInitialMovieForm] = useState(emptyMovie)
 
+    const [savingMovie, setSavingMovie] = useState(false)
+    const [adminError, setAdminError] = useState('')
+    const [adminMessage, setAdminMessage] = useState('')
+
+    const [pendingTarget, setPendingTarget] = useState(null)
+    const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false)
+
+    const isAdmin = currentUser?.role === 'admin'
+    const editingMovie = formTarget?.type === 'edit' ? formTarget.movie : null
+    const showCreateForm = formTarget?.type === 'create'
+
+    const isDirty =
+        formTarget !== null &&
+        JSON.stringify(movieForm) !== JSON.stringify(initialMovieForm)
+
+    async function loadMovies() {
+        try {
+            setLoading(true)
+            setError('')
+
+            const response = await fetch(MOVIES_API_URL)
+
+            if (!response.ok) {
+                throw new Error(`Ошибка сервера: ${response.status}`)
+            }
+
+            const data = await response.json()
+            setMovies(data)
+            return true
+        } catch (err) {
+            console.error('Ошибка загрузки фильмов:', err)
+            setError(
+                'Не удалось загрузить фильмы. Проверьте, запущен ли сервер API.',
+            )
+            return false
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        async function fetchMovies() {
+            try {
                 const response = await fetch(MOVIES_API_URL)
 
                 if (!response.ok) {
@@ -76,17 +154,14 @@ function App() {
             }
         }
 
-        loadMovies()
+        fetchMovies()
     }, [])
-
 
     useEffect(() => {
         async function restoreSession() {
             const token = localStorage.getItem('accessToken')
 
-            if (!token) {
-                return
-            }
+            if (!token) return
 
             try {
                 const response = await fetch(`${AUTH_API_URL}/me`, {
@@ -101,21 +176,36 @@ function App() {
                 } else if (response.status === 401 || response.status === 403) {
                     localStorage.removeItem('accessToken')
                 }
-            } catch (error) {
-                console.error('Ошибка восстановления авторизации:', error)
+            } catch (err) {
+                console.error('Ошибка восстановления авторизации:', err)
             }
         }
 
         restoreSession()
     }, [])
 
+    // Предупреждение браузера при обновлении или закрытии страницы.
+    useEffect(() => {
+        if (!isDirty) return
+
+        function handleBeforeUnload(event) {
+            event.preventDefault()
+            event.returnValue = ''
+        }
+
+        window.addEventListener('beforeunload', handleBeforeUnload)
+
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload)
+        }
+    }, [isDirty])
 
     const visibleMovies = movies.filter((movie) => {
         const matchesTab =
             activeTab === 'all' ||
             (activeTab === 'premiere' && movie.releaseYear === 2026)
 
-        const matchesSearch = movie.title
+        const matchesSearch = (movie.title ?? '')
             .toLowerCase()
             .includes(search.toLowerCase())
 
@@ -130,16 +220,276 @@ function App() {
         )
     }
 
+    function getTargetKey(target) {
+        if (!target) return 'none'
+        if (target.type === 'create') return 'create'
+        if (target.type === 'edit') return `edit-${target.movie.id}`
+        return target.type
+    }
+
+    function openTarget(target) {
+        if (target?.type === 'create') {
+            setFormTarget(target)
+            setMovieForm({ ...emptyMovie })
+            setInitialMovieForm({ ...emptyMovie })
+        } else if (target?.type === 'edit') {
+            const formValues = mapMovieToForm(target.movie)
+
+            setFormTarget(target)
+            setMovieForm(formValues)
+            setInitialMovieForm({ ...formValues })
+        } else {
+            setFormTarget(null)
+            setMovieForm({ ...emptyMovie })
+            setInitialMovieForm({ ...emptyMovie })
+        }
+
+        setAdminError('')
+        setAdminMessage('')
+        setPendingTarget(null)
+        setUnsavedDialogOpen(false)
+    }
+
+    function requestTarget(target) {
+        if (savingMovie) return
+
+        if (getTargetKey(formTarget) === getTargetKey(target)) return
+
+        if (formTarget && isDirty) {
+            setPendingTarget(target)
+            setUnsavedDialogOpen(true)
+            return
+        }
+
+        openTarget(target)
+    }
+
+    function openCreateMovie() {
+        requestTarget({ type: 'create' })
+    }
+
+    function openEditMovie(movie) {
+        requestTarget({ type: 'edit', movie })
+    }
+
+    function updateMovieField(event) {
+        const { name, value } = event.target
+
+        setMovieForm((current) => ({
+            ...current,
+            [name]: value,
+        }))
+    }
+
+    async function saveCurrentMovie() {
+        if (!formTarget || savingMovie) return false
+
+        setAdminError('')
+        setAdminMessage('')
+
+        const token = localStorage.getItem('accessToken')
+
+        if (!token) {
+            setAdminError('Необходимо войти в аккаунт администратора.')
+            return false
+        }
+
+        if (!movieForm.title.trim()) {
+            setAdminError('Введите название фильма.')
+            return false
+        }
+
+        if (!movieForm.durationMin || Number(movieForm.durationMin) < 1) {
+            setAdminError('Укажите корректную длительность фильма.')
+            return false
+        }
+
+        const requestBody = {
+            title: movieForm.title.trim(),
+            originalTitle: movieForm.originalTitle.trim() || null,
+            description: movieForm.description.trim() || null,
+            durationMin: Number(movieForm.durationMin),
+            releaseYear: movieForm.releaseYear
+                ? Number(movieForm.releaseYear)
+                : null,
+            country: movieForm.country.trim() || null,
+            director: movieForm.director.trim() || null,
+            ageRating: movieForm.ageRating.trim(),
+            actors: movieForm.actors.trim() || null,
+            posterUrl: movieForm.posterUrl.trim() || null,
+            trailerUrl: movieForm.trailerUrl.trim() || null,
+            rentalStart: movieForm.rentalStart || null,
+            rentalEnd: movieForm.rentalEnd || null,
+        }
+
+        const isEditing = formTarget.type === 'edit'
+
+        setSavingMovie(true)
+
+        try {
+            const response = await fetch(
+                isEditing
+                    ? `${MOVIES_API_URL}/${formTarget.movie.id}`
+                    : MOVIES_API_URL,
+                {
+                    method: isEditing ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify(requestBody),
+                },
+            )
+
+            const responseData = await response.json().catch(() => null)
+
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error(
+                        'Нет доступа. Проверьте, что вы вошли именно как администратор.',
+                    )
+                }
+
+                throw new Error(
+                    responseData?.message ||
+                    responseData?.title ||
+                    'Не удалось сохранить фильм. Проверьте введённые данные.',
+                )
+            }
+
+            // Сохранение на сервере прошло успешно.
+            // Если обновление списка не получится, форма всё равно не потеряет данные.
+            const refreshed = await loadMovies()
+
+            setAdminMessage(
+                isEditing
+                    ? refreshed
+                        ? 'Изменения фильма сохранены.'
+                        : 'Фильм сохранён, но список не удалось обновить. Обновите страницу позже.'
+                    : refreshed
+                        ? 'Фильм успешно добавлен.'
+                        : 'Фильм добавлен, но список не удалось обновить. Обновите страницу позже.',
+            )
+
+            return true
+        } catch (err) {
+            setAdminError(
+                err.message || 'Произошла ошибка при сохранении фильма.',
+            )
+            return false
+        } finally {
+            setSavingMovie(false)
+        }
+    }
+
+    async function handleMovieSubmit(event) {
+        event.preventDefault()
+
+        const saved = await saveCurrentMovie()
+
+        if (saved) {
+            openTarget(null)
+        }
+    }
+
+
+    function discardAndContinue() {
+        openTarget(pendingTarget)
+    }
+
+    function cancelUnsavedDialog() {
+        setPendingTarget(null)
+        setUnsavedDialogOpen(false)
+    }
+
+    function logout() {
+        localStorage.removeItem('accessToken')
+        setCurrentUser(null)
+        setAdminOpen(false)
+        openTarget(null)
+    }
+
+    function toggleAdmin() {
+        if (savingMovie) return
+
+        if (adminOpen && formTarget && isDirty) {
+            setPendingTarget({ type: 'leave-admin' })
+            setUnsavedDialogOpen(true)
+            return
+        }
+
+        setAdminOpen((current) => !current)
+        openTarget(null)
+        setAdminError('')
+        setAdminMessage('')
+    }
+
+    function applyPendingAction(target) {
+        if (target?.type === 'leave-admin') {
+            setAdminOpen(false)
+            openTarget(null)
+            return
+        }
+
+        if (target?.type === 'logout') {
+            logout()
+            return
+        }
+
+        if (target?.type === 'open-search') {
+            setAdminOpen(false)
+            openTarget(null)
+            setSearchOpen(true)
+            return
+        }
+
+        openTarget(target)
+    }
+
+
+    async function saveAndFinishPendingAction() {
+        if (savingMovie) return
+
+        const target = pendingTarget
+        const saved = await saveCurrentMovie()
+
+        if (saved) {
+            applyPendingAction(target)
+        }
+    }
+
     return (
         <div className="site">
             <header className="header">
-                <a className="logo" href="#" aria-label="CinemaWebsite — главная">
+                <a
+                    className="logo"
+                    href="#"
+                    aria-label="CinemaWebsite — главная"
+                    onClick={() => {
+                        if (!adminOpen) return
+                        toggleAdmin()
+                    }}
+                >
                     cin<span>ema</span>
                 </a>
 
                 <nav className="navigation">
-                    <a href="#afisha">Афиша</a>
-                    <a href="#about">О проекте</a>
+                    <a
+                        href="#afisha"
+                        onClick={() => {
+                            if (adminOpen) toggleAdmin()
+                        }}
+                    >
+                        Афиша
+                    </a>
+                    <a
+                        href="#about"
+                        onClick={() => {
+                            if (adminOpen) toggleAdmin()
+                        }}
+                    >
+                        О проекте
+                    </a>
                 </nav>
 
                 <div className="header-actions">
@@ -147,7 +497,20 @@ function App() {
                         className="icon-button"
                         type="button"
                         aria-label="Поиск"
-                        onClick={() => setSearchOpen(!searchOpen)}
+                        onClick={() => {
+                            if (adminOpen && formTarget && isDirty) {
+                                setPendingTarget({ type: 'open-search' })
+                                setUnsavedDialogOpen(true)
+                                return
+                            }
+
+                            if (adminOpen) {
+                                setAdminOpen(false)
+                                openTarget(null)
+                            }
+
+                            setSearchOpen((current) => !current)
+                        }}
                     >
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <circle cx="10.8" cy="10.8" r="6.8" />
@@ -158,12 +521,28 @@ function App() {
                     {currentUser ? (
                         <div className="user-actions">
                             <span className="user-email">{currentUser.email}</span>
+
+                            {isAdmin && (
+                                <button
+                                    className="login-button admin-toggle"
+                                    type="button"
+                                    onClick={toggleAdmin}
+                                >
+                                    {adminOpen ? 'На сайт' : 'Админ-панель'}
+                                </button>
+                            )}
+
                             <button
                                 className="login-button"
                                 type="button"
                                 onClick={() => {
-                                    localStorage.removeItem('accessToken')
-                                    setCurrentUser(null)
+                                    if (formTarget && isDirty) {
+                                        setPendingTarget({ type: 'logout' })
+                                        setUnsavedDialogOpen(true)
+                                        return
+                                    }
+
+                                    logout()
                                 }}
                             >
                                 Выйти
@@ -173,7 +552,8 @@ function App() {
                         <button
                             className="login-button"
                             type="button"
-                                onClick={() => setAuthOpen(true)}                    >
+                            onClick={() => setAuthOpen(true)}
+                        >
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <circle cx="12" cy="8" r="3.5" />
                                 <path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" />
@@ -185,7 +565,7 @@ function App() {
                 </div>
             </header>
 
-            {searchOpen && (
+            {searchOpen && !adminOpen && (
                 <div className="search-panel">
                     <input
                         type="search"
@@ -200,139 +580,270 @@ function App() {
                 </div>
             )}
 
-            <main>
-                <section className="hero">
-                    <div className={`hero-background hero-background-${bannerIndex}`} />
-
-                    <div className="hero-content">
-                        <span className="eyebrow">{currentBanner.label}</span>
-                        <h1>{currentBanner.title}</h1>
-                        <p>{currentBanner.description}</p>
-                        <a href="#afisha" className="hero-button">
-                            Смотреть афишу <span>→</span>
-                        </a>
-                    </div>
-
-                    <button
-                        className="banner-arrow banner-arrow-left"
-                        onClick={() => changeBanner(-1)}
-                        aria-label="Предыдущий баннер"
-                    >
-                        ‹
-                    </button>
-
-                    <button
-                        className="banner-arrow banner-arrow-right"
-                        onClick={() => changeBanner(1)}
-                        aria-label="Следующий баннер"
-                    >
-                        ›
-                    </button>
-
-                    <div className="banner-dots">
-                        {banners.map((banner, index) => (
-                            <button
-                                key={banner.title}
-                                className={index === bannerIndex ? 'active' : ''}
-                                onClick={() => setBannerIndex(index)}
-                                aria-label={`Баннер ${index + 1}`}
-                            />
-                        ))}
-                    </div>
-                </section>
-
-                <section className="movies-section" id="afisha">
-                    <div className="section-heading">
+            {adminOpen && isAdmin ? (
+                <main className="admin-page">
+                    <div className="admin-heading">
                         <div>
-                            <span className="eyebrow">Выбирайте и смотрите</span>
-                            <h2>Афиша</h2>
+                            <span className="eyebrow">CinemaWebsite</span>
+                            <h1>Управление фильмами</h1>
+                            <p>
+                                Добавляйте новые фильмы и редактируйте информацию о них.
+                            </p>
                         </div>
-                        <a href="#afisha" className="all-link">
-                            Вся афиша <span>→</span>
-                        </a>
+
+                        <button
+                            className="admin-primary-button"
+                            type="button"
+                            onClick={openCreateMovie}
+                            disabled={savingMovie}
+                        >
+                            + Добавить фильм
+                        </button>
                     </div>
 
-                    <div className="movie-toolbar">
-                        <div className="movie-tabs">
-                            <button
-                                className={activeTab === 'all' ? 'active' : ''}
-                                onClick={() => setActiveTab('all')}
-                            >
-                                Все
-                            </button>
-                            <button
-                                className={activeTab === 'premiere' ? 'active' : ''}
-                                onClick={() => setActiveTab('premiere')}
-                            >
-                                Премьеры
-                            </button>
-                        </div>
-                    </div>
+                    {adminMessage && (
+                        <p className="admin-success" role="status">
+                            {adminMessage}
+                        </p>
+                    )}
 
-                    <div className="movie-list">
+                    {adminError && (
+                        <p className="admin-error" role="alert">
+                            {adminError}
+                        </p>
+                    )}
+
+                    {showCreateForm && (
+                        <section className="admin-form-section admin-create-form">
+                            <div className="admin-form-heading">
+                                <h2>Новый фильм</h2>
+                            </div>
+
+                            <MovieForm
+                                movieForm={movieForm}
+                                updateMovieField={updateMovieField}
+                                handleMovieSubmit={handleMovieSubmit}
+                                savingMovie={savingMovie}
+                                isEditing={false}
+                                onCancel={() => requestTarget(null)}
+                            />
+                        </section>
+                    )}
+
+                    <section className="admin-movies-section">
+                        <div className="admin-list-heading">
+                            <h2>Фильмы в каталоге</h2>
+                            <span>{movies.length} шт.</span>
+                        </div>
+
                         {loading ? (
                             <p className="empty-message">Загружаем фильмы...</p>
                         ) : error ? (
-                            <p className="empty-message">{error}</p>
-                        ) : visibleMovies.length > 0 ? (
-                                    visibleMovies.map((movie) => (
-                                <article className="movie-card" key={movie.id}>
-                                    <div className="movie-poster">
-                                        {movie.posterUrl && (
-                                            <img
-                                                className="poster-image"
-                                                src={movie.posterUrl}
-                                                alt={movie.title}
-                                            />
-                                        )}
+                            <p className="admin-error">{error}</p>
+                        ) : movies.length === 0 ? (
+                            <p className="empty-message">Фильмов пока нет.</p>
+                        ) : (
+                            <div className="admin-movie-list">
+                                {movies.map((movie) => {
+                                    const isThisMovieEditing =
+                                        editingMovie?.id === movie.id
 
-                                        <div className="poster-top">
-                                            <span>{movie.ageRating}</span>
-                                            {movie.releaseYear === 2026 && (
-                                                <span className="premiere-label">
-                                                    Премьера
-                                                </span>
+                                    return (
+                                        <div className="admin-movie-item" key={movie.id}>
+                                            <article className="admin-movie-row">
+                                                <div className="admin-movie-poster">
+                                                    {movie.posterUrl ? (
+                                                        <img src={movie.posterUrl} alt="" />
+                                                    ) : (
+                                                        <span>Нет постера</span>
+                                                    )}
+                                                </div>
+
+                                                <div className="admin-movie-details">
+                                                    <h3>{movie.title}</h3>
+                                                    <p>
+                                                        {movie.releaseYear || 'Год не указан'}
+                                                        {' · '}
+                                                        {formatDuration(movie.durationMin)}
+                                                        {' · '}
+                                                        {movie.ageRating}
+                                                    </p>
+                                                </div>
+
+                                                <button
+                                                    className="admin-edit-button"
+                                                    type="button"
+                                                    onClick={() => openEditMovie(movie)}
+                                                    disabled={savingMovie}
+                                                >
+                                                    {isThisMovieEditing
+                                                        ? 'Редактируется'
+                                                        : 'Редактировать'}
+                                                </button>
+                                            </article>
+
+                                            {isThisMovieEditing && (
+                                                <section className="admin-form-section admin-inline-form">
+                                                    <div className="admin-form-heading">
+                                                        <h2>
+                                                            Редактирование: {movie.title}
+                                                        </h2>
+                                                    </div>
+
+                                                    <MovieForm
+                                                        movieForm={movieForm}
+                                                        updateMovieField={updateMovieField}
+                                                        handleMovieSubmit={handleMovieSubmit}
+                                                        savingMovie={savingMovie}
+                                                        isEditing
+                                                        onCancel={() => requestTarget(null)}
+                                                    />
+                                                </section>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        )}
+                    </section>
+                </main>
+            ) : (
+                <main>
+                    <section className="hero">
+                        <div
+                            className={`hero-background hero-background-${bannerIndex}`}
+                        />
+
+                        <div className="hero-content">
+                            <span className="eyebrow">{currentBanner.label}</span>
+                            <h1>{currentBanner.title}</h1>
+                            <p>{currentBanner.description}</p>
+                            <a href="#afisha" className="hero-button">
+                                Смотреть афишу <span>→</span>
+                            </a>
+                        </div>
+
+                        <button
+                            className="banner-arrow banner-arrow-left"
+                            onClick={() => changeBanner(-1)}
+                            aria-label="Предыдущий баннер"
+                        >
+                            ‹
+                        </button>
+
+                        <button
+                            className="banner-arrow banner-arrow-right"
+                            onClick={() => changeBanner(1)}
+                            aria-label="Следующий баннер"
+                        >
+                            ›
+                        </button>
+
+                        <div className="banner-dots">
+                            {banners.map((banner, index) => (
+                                <button
+                                    key={banner.title}
+                                    className={index === bannerIndex ? 'active' : ''}
+                                    onClick={() => setBannerIndex(index)}
+                                    aria-label={`Баннер ${index + 1}`}
+                                />
+                            ))}
+                        </div>
+                    </section>
+
+                    <section className="movies-section" id="afisha">
+                        <div className="section-heading">
+                            <div>
+                                <span className="eyebrow">Выбирайте и смотрите</span>
+                                <h2>Афиша</h2>
+                            </div>
+                            <a href="#afisha" className="all-link">
+                                Вся афиша <span>→</span>
+                            </a>
+                        </div>
+
+                        <div className="movie-toolbar">
+                            <div className="movie-tabs">
+                                <button
+                                    className={activeTab === 'all' ? 'active' : ''}
+                                    onClick={() => setActiveTab('all')}
+                                >
+                                    Все
+                                </button>
+                                <button
+                                    className={activeTab === 'premiere' ? 'active' : ''}
+                                    onClick={() => setActiveTab('premiere')}
+                                >
+                                    Премьеры
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="movie-list">
+                            {loading ? (
+                                <p className="empty-message">Загружаем фильмы...</p>
+                            ) : error ? (
+                                <p className="empty-message">{error}</p>
+                            ) : visibleMovies.length > 0 ? (
+                                visibleMovies.map((movie) => (
+                                    <article className="movie-card" key={movie.id}>
+                                        <div className="movie-poster">
+                                            {movie.posterUrl && (
+                                                <img
+                                                    className="poster-image"
+                                                    src={movie.posterUrl}
+                                                    alt={movie.title}
+                                                />
+                                            )}
+
+                                            <div className="poster-top">
+                                                <span>{movie.ageRating}</span>
+                                                {movie.releaseYear === 2026 && (
+                                                    <span className="premiere-label">
+                                                        Премьера
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {!movie.posterUrl && (
+                                                <div className="poster-title">
+                                                    {movie.title}
+                                                </div>
                                             )}
                                         </div>
 
-                                        {!movie.posterUrl && (
-                                            <div className="poster-title">
-                                                {movie.title}
+                                        <div className="movie-info">
+                                            <h3>{movie.title}</h3>
+                                            <p className="movie-genres">
+                                                {movie.country || 'Страна не указана'}
+                                            </p>
+                                            <div className="movie-meta">
+                                                <span>
+                                                    ◷ {formatDuration(movie.durationMin)}
+                                                </span>
+                                                <span>{movie.releaseYear}</span>
                                             </div>
-                                        )}
-                                    </div>
-
-                                    <div className="movie-info">
-                                        <h3>{movie.title}</h3>
-                                        <p className="movie-genres">
-                                            {movie.country || 'Страна не указана'}
-                                        </p>
-                                        <div className="movie-meta">
-                                            <span>
-                                                ◷ {formatDuration(movie.durationMin)}
-                                            </span>
-                                            <span>{movie.releaseYear}</span>
                                         </div>
-                                    </div>
-                                </article>
-                            ))
-                        ) : (
-                            <p className="empty-message">Фильмы не найдены.</p>
-                        )}
-                    </div>
-                </section>
+                                    </article>
+                                ))
+                            ) : (
+                                <p className="empty-message">Фильмы не найдены.</p>
+                            )}
+                        </div>
+                    </section>
 
-                <section className="about-section" id="about">
-                    <div>
-                        <span className="eyebrow">CinemaWebsite</span>
-                        <h2>Больше, чем просто кино</h2>
-                    </div>
-                    <p>
-                        Выбирайте фильмы, знакомьтесь с расписанием сеансов
-                        и планируйте свой следующий поход в кино.
-                    </p>
-                </section>
-            </main>
+                    <section className="about-section" id="about">
+                        <div>
+                            <span className="eyebrow">CinemaWebsite</span>
+                            <h2>Больше, чем просто кино</h2>
+                        </div>
+                        <p>
+                            Выбирайте фильмы, знакомьтесь с расписанием сеансов
+                            и планируйте свой следующий поход в кино.
+                        </p>
+                    </section>
+                </main>
+            )}
 
             <footer className="footer">
                 <a className="logo" href="#">
@@ -340,6 +851,55 @@ function App() {
                 </a>
                 <p>© 2026 CinemaWebsite</p>
             </footer>
+
+            {unsavedDialogOpen && (
+                <div className="admin-dialog-overlay">
+                    <section
+                        className="admin-unsaved-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="unsaved-dialog-title"
+                    >
+                        <h2 id="unsaved-dialog-title">
+                            Несохранённые изменения
+                        </h2>
+
+                        <p>
+                            У вас есть несохранённые изменения. Что хотите сделать?
+                        </p>
+
+                        <div className="admin-dialog-actions">
+                            <button
+                                className="admin-primary-button"
+                                type="button"
+                                onClick={saveAndFinishPendingAction}
+                                disabled={savingMovie}
+                            >
+                                {savingMovie ? 'Сохранение...' : 'Сохранить изменения'}
+                            </button>
+
+                            <button
+                                className="admin-danger-button"
+                                type="button"
+                                onClick={discardAndContinue}
+                                disabled={savingMovie}
+                            >
+                                Не сохранять
+                            </button>
+
+                            <button
+                                className="admin-secondary-button"
+                                type="button"
+                                onClick={cancelUnsavedDialog}
+                                disabled={savingMovie}
+                            >
+                                Вернуться к редактированию
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
+
             {authOpen && (
                 <AuthModal
                     onClose={() => setAuthOpen(false)}
@@ -347,6 +907,189 @@ function App() {
                 />
             )}
         </div>
+    )
+}
+
+function MovieForm({
+    movieForm,
+    updateMovieField,
+    handleMovieSubmit,
+    savingMovie,
+    isEditing,
+    onCancel,
+}) {
+    return (
+        <form className="movie-admin-form" onSubmit={handleMovieSubmit}>
+            <label>
+                Название фильма *
+                <input
+                    name="title"
+                    value={movieForm.title}
+                    onChange={updateMovieField}
+                    maxLength={200}
+                    required
+                />
+            </label>
+
+            <label>
+                Оригинальное название
+                <input
+                    name="originalTitle"
+                    value={movieForm.originalTitle}
+                    onChange={updateMovieField}
+                    maxLength={255}
+                />
+            </label>
+
+            <label className="admin-wide-field">
+                Описание
+                <textarea
+                    name="description"
+                    value={movieForm.description}
+                    onChange={updateMovieField}
+                    rows={4}
+                />
+            </label>
+
+            <label>
+                Длительность (минуты) *
+                <input
+                    name="durationMin"
+                    type="number"
+                    min="1"
+                    value={movieForm.durationMin}
+                    onChange={updateMovieField}
+                    required
+                />
+            </label>
+
+            <label>
+                Год выпуска
+                <input
+                    name="releaseYear"
+                    type="number"
+                    min="1888"
+                    max="2100"
+                    value={movieForm.releaseYear}
+                    onChange={updateMovieField}
+                />
+            </label>
+
+            <label>
+                Страна
+                <input
+                    name="country"
+                    value={movieForm.country}
+                    onChange={updateMovieField}
+                    maxLength={100}
+                />
+            </label>
+
+            <label>
+                Режиссёр
+                <input
+                    name="director"
+                    value={movieForm.director}
+                    onChange={updateMovieField}
+                    maxLength={150}
+                />
+            </label>
+
+            <label>
+                Возрастной рейтинг *
+                <select
+                    name="ageRating"
+                    value={movieForm.ageRating}
+                    onChange={updateMovieField}
+                    required
+                >
+                    <option value="0+">0+</option>
+                    <option value="6+">6+</option>
+                    <option value="12+">12+</option>
+                    <option value="16+">16+</option>
+                    <option value="18+">18+</option>
+                </select>
+            </label>
+
+            <label className="admin-wide-field">
+                Актёры
+                <textarea
+                    name="actors"
+                    value={movieForm.actors}
+                    onChange={updateMovieField}
+                    rows={3}
+                />
+            </label>
+
+            <label className="admin-wide-field">
+                Ссылка на постер
+                <input
+                    name="posterUrl"
+                    type="text"
+                    inputMode="url"
+                    value={movieForm.posterUrl}
+                    onChange={updateMovieField}
+                    maxLength={500}
+                    placeholder="https://..."
+                />
+            </label>
+
+            <label className="admin-wide-field">
+                Ссылка на трейлер
+                <input
+                    name="trailerUrl"
+                    type="text"
+                    inputMode="url"
+                    value={movieForm.trailerUrl}
+                    onChange={updateMovieField}
+                    maxLength={500}
+                    placeholder="https://..."
+                />
+            </label>
+
+            <label>
+                Начало проката
+                <input
+                    name="rentalStart"
+                    type="date"
+                    value={movieForm.rentalStart}
+                    onChange={updateMovieField}
+                />
+            </label>
+
+            <label>
+                Конец проката
+                <input
+                    name="rentalEnd"
+                    type="date"
+                    value={movieForm.rentalEnd}
+                    onChange={updateMovieField}
+                />
+            </label>
+
+            <div className="admin-form-actions admin-wide-field">
+                <button
+                    className="admin-primary-button"
+                    type="submit"
+                    disabled={savingMovie}
+                >
+                    {savingMovie
+                        ? 'Сохранение...'
+                        : isEditing
+                            ? 'Сохранить изменения'
+                            : 'Добавить фильм'}
+                </button>
+
+                <button
+                    className="admin-secondary-button"
+                    type="button"
+                    onClick={onCancel}
+                    disabled={savingMovie}
+                >
+                    Отмена
+                </button>
+            </div>
+        </form>
     )
 }
 

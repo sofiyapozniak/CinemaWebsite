@@ -26,4 +26,8 @@ public class MovieResponse
     public string? PosterUrl { get; set; }
 
     public string? TrailerUrl { get; set; }
+
+    public DateOnly? RentalStart { get; set; }
+
+    public DateOnly? RentalEnd { get; set; }
 }

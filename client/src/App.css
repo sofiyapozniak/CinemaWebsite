@@ -1,4 +1,3 @@
-
 .site {
     width: 100%;
     overflow: hidden;
@@ -358,14 +357,13 @@
     }
 
 .movie-poster {
-    height: 340px;
-    padding: 17px;
+    position: relative;
+    height: 365px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    position: relative;
     overflow: hidden;
-    background: #171717;
 }
 
 .poster-image {
@@ -734,7 +732,7 @@
     }
 
     .movie-poster {
-        height: 230px;
+        height: 365px;
         padding: 10px;
     }
 
@@ -784,5 +782,365 @@
 
     .all-link {
         font-size: 13px;
+    }
+}
+
+/* ===========================
+   ADMIN PANEL
+=========================== */
+
+.admin-page {
+    width: min(1200px, 92%);
+    min-height: 65vh;
+    margin: 50px auto;
+    color: #fff;
+}
+
+.admin-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+    .admin-heading h1 {
+        font-size: 32px;
+        margin: 0;
+    }
+
+    .admin-heading p {
+        color: #aaa;
+        line-height: 1.6;
+    }
+
+.admin-primary-button,
+.admin-edit-button {
+    border: none;
+    border-radius: 8px;
+    padding: 12px 20px;
+    background: #8b5cf6;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+    .admin-primary-button:hover,
+    .admin-edit-button:hover {
+        background: #7040d8;
+    }
+
+    .admin-primary-button:disabled,
+    .admin-edit-button:disabled,
+    .admin-secondary-button:disabled,
+    .admin-danger-button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+.admin-success {
+    color: #86efac;
+    margin: 15px 0;
+}
+
+.admin-error {
+    color: #fca5a5;
+    margin: 15px 0;
+}
+
+.admin-form-section,
+.admin-movies-section {
+    background: #191625;
+    border: 1px solid #332a45;
+    border-radius: 14px;
+    padding: 25px;
+    margin-bottom: 30px;
+}
+
+.admin-form-heading,
+.admin-list-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+    .admin-form-heading h2,
+    .admin-list-heading h2 {
+        margin: 0;
+        font-size: 22px;
+    }
+
+.movie-admin-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+    .movie-admin-form label {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        color: #d8cde8;
+        font-size: 14px;
+    }
+
+    .movie-admin-form input,
+    .movie-admin-form textarea,
+    .movie-admin-form select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 11px 13px;
+        border: 1px solid #493c5e;
+        border-radius: 7px;
+        background: #100d18;
+        color: #fff;
+        font: inherit;
+        outline: none;
+    }
+
+        .movie-admin-form input:focus,
+        .movie-admin-form textarea:focus,
+        .movie-admin-form select:focus {
+            border-color: #a78bfa;
+        }
+
+    .movie-admin-form textarea {
+        min-height: 100px;
+        resize: vertical;
+    }
+
+.admin-wide-field {
+    grid-column: 1 / -1;
+}
+
+.admin-form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.admin-secondary-button {
+    border: 1px solid #594b70;
+    border-radius: 8px;
+    padding: 12px 20px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+}
+
+    .admin-secondary-button:hover {
+        background: #30263f;
+    }
+
+.admin-movie-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.admin-movie-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.admin-movie-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 15px;
+    border: 1px solid #332a45;
+    border-radius: 10px;
+    background: #120f1b;
+    overflow: hidden;
+    min-height: 135px;
+}
+
+.admin-movie-poster {
+    width: 75px;
+    height: 105px;
+    flex: 0 0 75px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #30263f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .admin-movie-poster img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .admin-movie-poster span {
+        padding: 5px;
+        color: #b9aecb;
+        font-size: 11px;
+        text-align: center;
+    }
+
+.admin-movie-details {
+    flex: 1;
+    min-width: 0;
+}
+
+    .admin-movie-details h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+    }
+
+    .admin-movie-details p {
+        margin: 4px 0;
+        color: #b9aecb;
+        font-size: 14px;
+    }
+
+.admin-edit-button {
+    flex-shrink: 0;
+}
+
+/* Форма добавления находится над списком фильмов. */
+
+.admin-create-form {
+    margin-bottom: 30px;
+}
+
+/* Форма редактирования раскрывается прямо под выбранным фильмом. */
+
+.admin-inline-form {
+    margin: 0 0 10px;
+    border-top: none;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    background: #171322;
+    animation: admin-form-appear 0.2s ease-out;
+}
+
+    .admin-inline-form .admin-form-heading {
+        margin-bottom: 20px;
+    }
+
+@keyframes admin-form-appear {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Окно подтверждения несохранённых изменений. */
+
+.admin-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 11000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(5px);
+}
+
+.admin-unsaved-dialog {
+    width: 100%;
+    max-width: 460px;
+    padding: 28px;
+    border: 1px solid #493c5e;
+    border-radius: 14px;
+    background: #191625;
+    box-shadow: 0 20px 70px #0009;
+}
+
+    .admin-unsaved-dialog h2 {
+        margin: 0 0 14px;
+        color: #fff;
+        font-size: 22px;
+    }
+
+    .admin-unsaved-dialog p {
+        margin: 0 0 24px;
+        color: #c5b9d6;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+.admin-dialog-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+    .admin-dialog-actions button {
+        width: 100%;
+    }
+
+.admin-danger-button {
+    border: 1px solid #8b414c;
+    border-radius: 8px;
+    padding: 12px 20px;
+    background: #51232d;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+    .admin-danger-button:hover {
+        background: #71313e;
+    }
+
+@media (max-width: 650px) {
+    .admin-page {
+        margin: 30px auto;
+    }
+
+    .admin-heading h1 {
+        font-size: 25px;
+    }
+
+    .movie-admin-form {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-wide-field,
+    .admin-form-actions {
+        grid-column: 1;
+    }
+
+    .admin-form-section,
+    .admin-movies-section {
+        padding: 16px;
+    }
+
+    .admin-movie-row {
+        flex-wrap: wrap;
+    }
+
+    .admin-movie-poster {
+        width: 60px;
+        height: 85px;
+        flex-basis: 60px;
+    }
+
+    .admin-edit-button {
+        width: 100%;
+    }
+
+    .admin-unsaved-dialog {
+        padding: 22px;
     }
 }
