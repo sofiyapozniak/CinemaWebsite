@@ -206,14 +206,14 @@ CREATE TABLE public.movies (
     duration_min integer NOT NULL,
     age_rating character varying(10) NOT NULL,
     release_year integer,
-    poster_url character varying(500),
+    poster_url character varying(500) NOT NULL,
     original_title character varying(255),
     country character varying(100),
     director character varying(150),
     actors text,
     trailer_url character varying(500),
-    rental_start date,
-    rental_end date
+    rental_start date NOT NULL,
+    rental_end date NOT NULL
 );
 ALTER TABLE ONLY public.movies ALTER COLUMN id SET (pg_attver=27146840);
 ALTER TABLE ONLY public.movies ALTER COLUMN title SET (pg_attver=27146840);
