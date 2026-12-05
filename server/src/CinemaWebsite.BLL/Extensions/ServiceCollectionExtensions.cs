@@ -9,6 +9,8 @@ using AutoMapper;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using CinemaWebsite.BLL.Models.Users;
+using CinemaWebsite.BLL.Services.Users;
 
 namespace CinemaWebsite.BLL.Extensions;
 
@@ -61,6 +63,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<
             IValidator<MovieUpdateRequest>,
             MovieUpdateRequestValidator>();
+
+        services.AddScoped<IProfileService, ProfileService>();
+
+        services.AddScoped<
+            IValidator<ProfileUpdateRequest>,
+            ProfileUpdateRequestValidator>();
+
+        services.AddScoped<
+            IValidator<BalanceTopUpRequest>,
+            BalanceTopUpRequestValidator>();
 
         return services;
     }
