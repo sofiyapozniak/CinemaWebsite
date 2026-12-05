@@ -1,14 +1,15 @@
-﻿
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using CinemaWebsite.BLL.Features.Auth.DTOs;
+using CinemaWebsite.BLL.Models.Auth;
+using CinemaWebsite.BLL.Models.Validators;
 using CinemaWebsite.DAL.Abstractions;
 using CinemaWebsite.Data.Entities;
+using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 
-namespace CinemaWebsite.BLL.Features.Auth;
+namespace CinemaWebsite.BLL.Services.Auth;
 
 public class AuthService : IAuthService
 {
@@ -16,15 +17,21 @@ public class AuthService : IAuthService
     private readonly IBaseRepository<Role> _roleRepository;
     private readonly PasswordHasher<User> _passwordHasher;
     private readonly JwtOptions _jwtOptions;
+    private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<LoginRequest> _loginValidator;
 
     public AuthService(
         IBaseRepository<User> userRepository,
         IBaseRepository<Role> roleRepository,
-        JwtOptions jwtOptions)
+        JwtOptions jwtOptions,
+        IValidator<RegisterRequest> registerValidator,
+        IValidator<LoginRequest> loginValidator)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
         _jwtOptions = jwtOptions;
+        _registerValidator = registerValidator;
+        _loginValidator = loginValidator;
         _passwordHasher = new PasswordHasher<User>();
     }
 
@@ -32,6 +39,9 @@ public class AuthService : IAuthService
         RegisterRequest request,
         CancellationToken cancellationToken = default)
     {
+        await _registerValidator.ValidateAndThrowAsync(
+            request, cancellationToken);
+
         var email = request.Email.Trim().ToLowerInvariant();
 
         var existingUser = await _userRepository.FirstOrDefaultAsync(
@@ -82,6 +92,9 @@ public class AuthService : IAuthService
         LoginRequest request,
         CancellationToken cancellationToken = default)
     {
+        await _loginValidator.ValidateAndThrowAsync(
+            request, cancellationToken);
+
         var email = request.Email.Trim().ToLowerInvariant();
 
         var user = await _userRepository.FirstOrDefaultAsync(
@@ -118,7 +131,9 @@ public class AuthService : IAuthService
         return CreateAuthResponse(user, role.Name);
     }
 
-    private AuthResponse CreateAuthResponse(User user, string roleName)
+    private AuthResponse CreateAuthResponse(
+        User user,
+        string roleName)
     {
         if (string.IsNullOrWhiteSpace(_jwtOptions.Secret))
         {
@@ -157,12 +172,10 @@ public class AuthService : IAuthService
             expires: expiresAt,
             signingCredentials: credentials);
 
-        var tokenString = new JwtSecurityTokenHandler()
-            .WriteToken(token);
-
         return new AuthResponse
         {
-            AccessToken = tokenString,
+            AccessToken = new JwtSecurityTokenHandler()
+                .WriteToken(token),
             ExpiresAt = expiresAt
         };
     }

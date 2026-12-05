@@ -1,3 +1,4 @@
+
 using CinemaWebsite.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -55,7 +56,8 @@ public class MovieConfiguration : IEntityTypeConfiguration<Movie>
 
         builder.Property(x => x.PosterUrl)
             .HasColumnName("poster_url")
-            .HasMaxLength(500);
+            .HasMaxLength(500)
+            .IsRequired();
 
         builder.Property(x => x.TrailerUrl)
             .HasColumnName("trailer_url")
@@ -63,10 +65,12 @@ public class MovieConfiguration : IEntityTypeConfiguration<Movie>
 
         builder.Property(x => x.RentalStart)
             .HasColumnName("rental_start")
-            .HasColumnType("date");
+            .HasColumnType("date")
+            .IsRequired();
 
         builder.Property(x => x.RentalEnd)
             .HasColumnName("rental_end")
-            .HasColumnType("date");
+            .HasColumnType("date")
+            .IsRequired();
     }
 }

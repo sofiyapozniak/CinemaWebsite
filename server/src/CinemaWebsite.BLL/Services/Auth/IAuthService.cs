@@ -1,6 +1,6 @@
-﻿using CinemaWebsite.BLL.Features.Auth.DTOs;
+﻿using CinemaWebsite.BLL.Models.Auth;
 
-namespace CinemaWebsite.BLL.Features.Auth;
+namespace CinemaWebsite.BLL.Services.Auth;
 
 public interface IAuthService
 {

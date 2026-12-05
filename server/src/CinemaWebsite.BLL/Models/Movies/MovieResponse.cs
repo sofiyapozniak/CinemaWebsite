@@ -1,5 +1,5 @@
 ﻿
-namespace CinemaWebsite.BLL.Features.Movies.DTOs;
+namespace CinemaWebsite.BLL.Models.Movies;
 
 public class MovieResponse
 {
@@ -23,7 +23,11 @@ public class MovieResponse
 
     public string? Actors { get; set; }
 
-    public string? PosterUrl { get; set; }
+    public string PosterUrl { get; set; } = null!;
 
     public string? TrailerUrl { get; set; }
+
+    public DateOnly RentalStart { get; set; }
+
+    public DateOnly RentalEnd { get; set; }
 }
