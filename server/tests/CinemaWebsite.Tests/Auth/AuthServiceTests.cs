@@ -1,6 +1,7 @@
 
-using CinemaWebsite.BLL.Features.Auth;
-using CinemaWebsite.BLL.Features.Auth.DTOs;
+using CinemaWebsite.BLL.Models.Auth;
+using CinemaWebsite.BLL.Models.Validators;
+using CinemaWebsite.BLL.Services.Auth;
 using CinemaWebsite.DAL.Abstractions;
 using CinemaWebsite.Data.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -13,20 +14,11 @@ public class AuthServiceTests
     [Fact]
     public async Task RegisterAsync_ShouldCreateUserAndReturnToken()
     {
-        // Arrange
         var userRepository = new FakeBaseRepository<User>();
-
         var roleRepository = new FakeBaseRepository<Role>(
-            new Role
-            {
-                Id = 1,
-                Name = "user"
-            });
+            new Role { Id = 1, Name = "user" });
 
-        var service = new AuthService(
-            userRepository,
-            roleRepository,
-            CreateJwtOptions());
+        var service = CreateService(userRepository, roleRepository);
 
         var request = new RegisterRequest
         {
@@ -37,10 +29,8 @@ public class AuthServiceTests
             Password = "Password123!"
         };
 
-        // Act
         var response = await service.RegisterAsync(request);
 
-        // Assert
         var user = Assert.Single(userRepository.Items);
 
         Assert.Equal("Sofia", user.FirstName);
@@ -48,7 +38,6 @@ public class AuthServiceTests
         Assert.Equal("test@example.com", user.Email);
         Assert.Equal("+375291234567", user.Phone);
         Assert.Equal(1, user.RoleId);
-
         Assert.NotEmpty(response.AccessToken);
         Assert.True(response.ExpiresAt > DateTime.UtcNow);
     }
@@ -56,7 +45,6 @@ public class AuthServiceTests
     [Fact]
     public async Task LoginAsync_ShouldReturnTokenForCorrectCredentials()
     {
-        // Arrange
         var user = new User
         {
             Id = 1,
@@ -67,25 +55,14 @@ public class AuthServiceTests
             Balance = 0
         };
 
-        var passwordHasher = new PasswordHasher<User>();
-
-        user.PasswordHash = passwordHasher.HashPassword(
-            user,
-            "Password123!");
+        var hasher = new PasswordHasher<User>();
+        user.PasswordHash = hasher.HashPassword(user, "Password123!");
 
         var userRepository = new FakeBaseRepository<User>(user);
-
         var roleRepository = new FakeBaseRepository<Role>(
-            new Role
-            {
-                Id = 1,
-                Name = "user"
-            });
+            new Role { Id = 1, Name = "user" });
 
-        var service = new AuthService(
-            userRepository,
-            roleRepository,
-            CreateJwtOptions());
+        var service = CreateService(userRepository, roleRepository);
 
         var request = new LoginRequest
         {
@@ -93,10 +70,8 @@ public class AuthServiceTests
             Password = "Password123!"
         };
 
-        // Act
         var response = await service.LoginAsync(request);
 
-        // Assert
         Assert.NotEmpty(response.AccessToken);
         Assert.True(response.ExpiresAt > DateTime.UtcNow);
     }
@@ -104,7 +79,6 @@ public class AuthServiceTests
     [Fact]
     public async Task LoginAsync_ShouldThrowExceptionForWrongPassword()
     {
-        // Arrange
         var user = new User
         {
             Id = 1,
@@ -114,19 +88,14 @@ public class AuthServiceTests
             Email = "test@example.com"
         };
 
-        var passwordHasher = new PasswordHasher<User>();
-
-        user.PasswordHash = passwordHasher.HashPassword(
-            user,
-            "CorrectPassword123!");
+        var hasher = new PasswordHasher<User>();
+        user.PasswordHash = hasher.HashPassword(
+            user, "CorrectPassword123!");
 
         var userRepository = new FakeBaseRepository<User>(user);
         var roleRepository = new FakeBaseRepository<Role>();
 
-        var service = new AuthService(
-            userRepository,
-            roleRepository,
-            CreateJwtOptions());
+        var service = CreateService(userRepository, roleRepository);
 
         var request = new LoginRequest
         {
@@ -134,46 +103,52 @@ public class AuthServiceTests
             Password = "WrongPassword123!"
         };
 
-        // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.LoginAsync(request));
     }
 
-    private static JwtOptions CreateJwtOptions()
+    private static AuthService CreateService(
+        FakeBaseRepository<User> userRepository,
+        FakeBaseRepository<Role> roleRepository)
     {
-        return new JwtOptions
+        var jwtOptions = new JwtOptions
         {
             Issuer = "CinemaWebsite",
             Audience = "CinemaWebsite.Client",
             Secret = "This-is-a-test-secret-key-at-least-32-characters!",
             ExpirationMinutes = 1440
         };
+
+        return new AuthService(
+            userRepository,
+            roleRepository,
+            jwtOptions,
+            new RegisterRequestValidator(),
+            new LoginRequestValidator());
     }
 
-    private sealed class FakeBaseRepository<TEntity> : IBaseRepository<TEntity>
-        where TEntity : class
+    private sealed class FakeBaseRepository<TEntity>
+        : IBaseRepository<TEntity> where TEntity : class
     {
-        public List<TEntity> Items { get; } = [];
+        public List<TEntity> Items { get; } = new();
 
-        public FakeBaseRepository(params TEntity[] entities)
+        public FakeBaseRepository(params TEntity[] items)
         {
-            Items.AddRange(entities);
+            Items.AddRange(items);
         }
 
         public Task<List<TEntity>> GetAllAsync(
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(Items);
+            return Task.FromResult(Items.ToList());
         }
 
         public Task<TEntity?> FirstOrDefaultAsync(
             Expression<Func<TEntity, bool>> predicate,
             CancellationToken cancellationToken = default)
         {
-            var compiledPredicate = predicate.Compile();
-
             return Task.FromResult(
-                Items.FirstOrDefault(compiledPredicate));
+                Items.AsQueryable().FirstOrDefault(predicate));
         }
 
         public Task AddAsync(
@@ -181,7 +156,6 @@ public class AuthServiceTests
             CancellationToken cancellationToken = default)
         {
             Items.Add(entity);
-
             return Task.CompletedTask;
         }
 
@@ -197,7 +171,7 @@ public class AuthServiceTests
         public Task<int> SaveChangesAsync(
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(1);
+            return Task.FromResult(0);
         }
     }
 }

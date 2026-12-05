@@ -1,7 +1,7 @@
 ﻿
-using CinemaWebsite.BLL.Features.Movies.DTOs;
+using CinemaWebsite.BLL.Models.Movies;
 
-namespace CinemaWebsite.BLL.Features.Movies;
+namespace CinemaWebsite.BLL.Services.Movies;
 
 public interface IMoviesService
 {
@@ -9,11 +9,11 @@ public interface IMoviesService
         CancellationToken cancellationToken = default);
 
     Task<MovieResponse> CreateAsync(
-        MovieUpsertRequest request,
+        MovieCreateRequest request,
         CancellationToken cancellationToken = default);
 
     Task<MovieResponse?> UpdateAsync(
         long id,
-        MovieUpsertRequest request,
+        MovieUpdateRequest request,
         CancellationToken cancellationToken = default);
 }

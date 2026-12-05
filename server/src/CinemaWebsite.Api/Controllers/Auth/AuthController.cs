@@ -1,10 +1,14 @@
-﻿using CinemaWebsite.BLL.Features.Auth;
-using CinemaWebsite.BLL.Features.Auth.DTOs;
+﻿
+using CinemaWebsite.BLL.Models.Auth;
+using CinemaWebsite.BLL.Services.Auth;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Linq;
 using System.Security.Claims;
 
 namespace CinemaWebsite.Api.Controllers.Auth;
+
 [ApiController]
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
@@ -30,6 +34,17 @@ public class AuthController : ControllerBase
 
             return Ok(response);
         }
+        catch (ValidationException exception)
+        {
+            return BadRequest(new
+            {
+                errors = exception.Errors.Select(error => new
+                {
+                    field = error.PropertyName,
+                    message = error.ErrorMessage
+                })
+            });
+        }
         catch (InvalidOperationException exception)
         {
             return Conflict(new { message = exception.Message });
@@ -50,6 +65,17 @@ public class AuthController : ControllerBase
 
             return Ok(response);
         }
+        catch (ValidationException exception)
+        {
+            return BadRequest(new
+            {
+                errors = exception.Errors.Select(error => new
+                {
+                    field = error.PropertyName,
+                    message = error.ErrorMessage
+                })
+            });
+        }
         catch (InvalidOperationException exception)
         {
             return Unauthorized(new { message = exception.Message });
@@ -62,7 +88,9 @@ public class AuthController : ControllerBase
     {
         var response = new CurrentUserResponse
         {
-            UserId = long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+            UserId = long.Parse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+
             Email = User.FindFirstValue(ClaimTypes.Email)!,
             Role = User.FindFirstValue(ClaimTypes.Role)!
         };

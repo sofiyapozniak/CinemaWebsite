@@ -1,6 +1,7 @@
 ﻿
-using CinemaWebsite.BLL.Features.Movies;
-using CinemaWebsite.BLL.Features.Movies.DTOs;
+using CinemaWebsite.BLL.Models.Movies;
+using CinemaWebsite.BLL.Services.Movies;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,29 +23,29 @@ public class MoviesController : ControllerBase
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
-        var movies = await _moviesService.GetAllAsync(
-            cancellationToken);
-
+        var movies = await _moviesService.GetAllAsync(cancellationToken);
         return Ok(movies);
     }
 
     [Authorize(Roles = "admin")]
     [HttpPost]
     public async Task<IActionResult> Create(
-        [FromBody] MovieUpsertRequest request,
+        [FromForm] MovieCreateRequest request,
         CancellationToken cancellationToken)
     {
         try
         {
             var movie = await _moviesService.CreateAsync(
-                request,
-                cancellationToken);
+                request, cancellationToken);
 
             return Ok(movie);
         }
-        catch (ArgumentException exception)
+        catch (ValidationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new
+            {
+                errors = exception.Errors.Select(error => error.ErrorMessage)
+            });
         }
     }
 
@@ -52,29 +53,27 @@ public class MoviesController : ControllerBase
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(
         long id,
-        [FromBody] MovieUpsertRequest request,
+        [FromForm] MovieUpdateRequest request,
         CancellationToken cancellationToken)
     {
         try
         {
             var movie = await _moviesService.UpdateAsync(
-                id,
-                request,
-                cancellationToken);
+                id, request, cancellationToken);
 
-            if (movie is null)
+            if (movie == null)
             {
-                return NotFound(new
-                {
-                    message = "Фильм не найден."
-                });
+                return NotFound(new { message = "Фильм не найден." });
             }
 
             return Ok(movie);
         }
-        catch (ArgumentException exception)
+        catch (ValidationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new
+            {
+                errors = exception.Errors.Select(error => error.ErrorMessage)
+            });
         }
     }
 }

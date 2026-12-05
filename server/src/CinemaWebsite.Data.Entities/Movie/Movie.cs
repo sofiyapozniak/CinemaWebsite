@@ -1,3 +1,4 @@
+
 namespace CinemaWebsite.Data.Entities;
 
 public class Movie
@@ -22,11 +23,11 @@ public class Movie
 
     public string? Actors { get; set; }
 
-    public string? PosterUrl { get; set; }
+    public string PosterUrl { get; set; } = null!;
 
     public string? TrailerUrl { get; set; }
 
-    public DateOnly? RentalStart { get; set; }
+    public DateOnly RentalStart { get; set; }
 
-    public DateOnly? RentalEnd { get; set; }
+    public DateOnly RentalEnd { get; set; }
 }
