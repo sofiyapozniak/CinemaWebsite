@@ -483,6 +483,7 @@ CREATE TABLE public.users (
     last_name character varying(100) NOT NULL,
     phone character varying(30),
     balance numeric(12,2) DEFAULT 0 NOT NULL,
+    is_blocked boolean DEFAULT false NOT NULL,
     CONSTRAINT users_balance_check CHECK ((balance >= (0)::numeric))
 );
 ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=27030712);

@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import AuthModal from './AuthModal'
+import AdminUsers from './components/AdminUsers'
 import Profile from './components/Profile'
 import './App.css'
 
@@ -40,8 +41,20 @@ const emptyMovie = {
     actors: '',
     posterUrl: '',
     trailerUrl: '',
+    posterFile: null,
+    trailerFile: null,
     rentalStart: '',
     rentalEnd: '',
+}
+
+function getMediaUrl(url) {
+    if (!url) return ''
+
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+        return url
+    }
+
+    return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
 function formatDuration(minutes) {
@@ -71,6 +84,8 @@ function mapMovieToForm(movie) {
         actors: movie.actors ?? '',
         posterUrl: movie.posterUrl ?? '',
         trailerUrl: movie.trailerUrl ?? '',
+        posterFile: null,
+        trailerFile: null,
         rentalStart: movie.rentalStart?.slice(0, 10) ?? '',
         rentalEnd: movie.rentalEnd?.slice(0, 10) ?? '',
     }
@@ -91,6 +106,7 @@ function App() {
     const [profileOpen, setProfileOpen] = useState(false)
 
     const [adminOpen, setAdminOpen] = useState(false)
+    const [adminSection, setAdminSection] = useState('movies')
     const [formTarget, setFormTarget] = useState(null)
     const [movieForm, setMovieForm] = useState(emptyMovie)
     const [initialMovieForm, setInitialMovieForm] = useState(emptyMovie)
@@ -108,7 +124,16 @@ function App() {
 
     const isDirty =
         formTarget !== null &&
-        JSON.stringify(movieForm) !== JSON.stringify(initialMovieForm)
+        JSON.stringify({
+            ...movieForm,
+            posterFile: movieForm.posterFile?.name ?? '',
+            trailerFile: movieForm.trailerFile?.name ?? '',
+        }) !==
+        JSON.stringify({
+            ...initialMovieForm,
+            posterFile: initialMovieForm.posterFile?.name ?? '',
+            trailerFile: initialMovieForm.trailerFile?.name ?? '',
+        })
 
     async function loadMovies() {
         try {
@@ -275,11 +300,16 @@ function App() {
     }
 
     function updateMovieField(event) {
-        const { name, value } = event.target
+        const { name, value, type, files } = event.target
+
+        const fieldValue =
+            type === 'file'
+                ? files?.[0] ?? null
+                : value
 
         setMovieForm((current) => ({
             ...current,
-            [name]: value,
+            [name]: fieldValue,
         }))
     }
 
@@ -306,25 +336,53 @@ function App() {
             return false
         }
 
-        const requestBody = {
-            title: movieForm.title.trim(),
-            originalTitle: movieForm.originalTitle.trim() || null,
-            description: movieForm.description.trim() || null,
-            durationMin: Number(movieForm.durationMin),
-            releaseYear: movieForm.releaseYear
-                ? Number(movieForm.releaseYear)
-                : null,
-            country: movieForm.country.trim() || null,
-            director: movieForm.director.trim() || null,
-            ageRating: movieForm.ageRating.trim(),
-            actors: movieForm.actors.trim() || null,
-            posterUrl: movieForm.posterUrl.trim() || null,
-            trailerUrl: movieForm.trailerUrl.trim() || null,
-            rentalStart: movieForm.rentalStart || null,
-            rentalEnd: movieForm.rentalEnd || null,
+        if (
+            movieForm.releaseYear &&
+            (Number(movieForm.releaseYear) < 1888 ||
+                Number(movieForm.releaseYear) > 2100)
+        ) {
+            setAdminError('Год выпуска должен быть от 1888 до 2100.')
+            return false
+        }
+
+        if (!movieForm.rentalStart || !movieForm.rentalEnd) {
+            setAdminError('Укажите начало и конец проката фильма.')
+            return false
+        }
+
+        if (movieForm.rentalEnd < movieForm.rentalStart) {
+            setAdminError('Конец проката не может быть раньше его начала.')
+            return false
         }
 
         const isEditing = formTarget.type === 'edit'
+
+        if (!isEditing && !movieForm.posterFile) {
+            setAdminError('Выберите постер фильма.')
+            return false
+        }
+
+        const formData = new FormData()
+
+        formData.append('title', movieForm.title.trim())
+        formData.append('originalTitle', movieForm.originalTitle.trim())
+        formData.append('description', movieForm.description.trim())
+        formData.append('durationMin', String(Number(movieForm.durationMin)))
+        formData.append('releaseYear', movieForm.releaseYear)
+        formData.append('country', movieForm.country.trim())
+        formData.append('director', movieForm.director.trim())
+        formData.append('ageRating', movieForm.ageRating.trim())
+        formData.append('actors', movieForm.actors.trim())
+        formData.append('rentalStart', movieForm.rentalStart)
+        formData.append('rentalEnd', movieForm.rentalEnd)
+
+        if (movieForm.posterFile) {
+            formData.append('poster', movieForm.posterFile)
+        }
+
+        if (movieForm.trailerFile) {
+            formData.append('trailer', movieForm.trailerFile)
+        }
 
         setSavingMovie(true)
 
@@ -336,10 +394,9 @@ function App() {
                 {
                     method: isEditing ? 'PUT' : 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
                         Authorization: `Bearer ${token}`,
                     },
-                    body: JSON.stringify(requestBody),
+                    body: formData,
                 },
             )
 
@@ -352,25 +409,29 @@ function App() {
                     )
                 }
 
+                const validationErrors = responseData?.errors
+                    ? Object.values(responseData.errors).flat().join(' ')
+                    : ''
+
                 throw new Error(
+                    validationErrors ||
                     responseData?.message ||
+                    responseData?.detail ||
                     responseData?.title ||
                     'Не удалось сохранить фильм. Проверьте введённые данные.',
                 )
             }
 
-            // Сохранение на сервере прошло успешно.
-            // Если обновление списка не получится, форма всё равно не потеряет данные.
             const refreshed = await loadMovies()
 
             setAdminMessage(
                 isEditing
                     ? refreshed
                         ? 'Изменения фильма сохранены.'
-                        : 'Фильм сохранён, но список не удалось обновить. Обновите страницу позже.'
+                        : 'Фильм сохранён, но список не удалось обновить.'
                     : refreshed
                         ? 'Фильм успешно добавлен.'
-                        : 'Фильм добавлен, но список не удалось обновить. Обновите страницу позже.',
+                        : 'Фильм добавлен, но список не удалось обновить.',
             )
 
             return true
@@ -613,24 +674,53 @@ function App() {
                 </div>
             )}
 
+
             {adminOpen && isAdmin ? (
                 <main className="admin-page">
                     <div className="admin-heading">
                         <div>
                             <span className="eyebrow">CinemaWebsite</span>
-                            <h1>Управление фильмами</h1>
+                            <h1>
+                                {adminSection === 'movies'
+                                    ? 'Управление фильмами'
+                                    : 'Управление пользователями'}
+                            </h1>
                             <p>
-                                Добавляйте новые фильмы и редактируйте информацию о них.
+                                {adminSection === 'movies'
+                                    ? 'Добавляйте новые фильмы и редактируйте информацию о них.'
+                                    : 'Просматривайте пользователей и управляйте доступом к аккаунтам.'}
                             </p>
                         </div>
 
+                        {adminSection === 'movies' && (
+                            <button
+                                className="admin-primary-button"
+                                type="button"
+                                onClick={openCreateMovie}
+                                disabled={savingMovie}
+                            >
+                                + Добавить фильм
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="admin-section-tabs">
                         <button
-                            className="admin-primary-button"
                             type="button"
-                            onClick={openCreateMovie}
-                            disabled={savingMovie}
+                            className={adminSection === 'movies' ? 'active' : ''}
+                            onClick={() => setAdminSection('movies')}
+                            disabled={formTarget !== null}
                         >
-                            + Добавить фильм
+                            Фильмы
+                        </button>
+
+                        <button
+                            type="button"
+                            className={adminSection === 'users' ? 'active' : ''}
+                            onClick={() => setAdminSection('users')}
+                            disabled={formTarget !== null}
+                        >
+                            Пользователи
                         </button>
                     </div>
 
@@ -646,101 +736,108 @@ function App() {
                         </p>
                     )}
 
-                    {showCreateForm && (
-                        <section className="admin-form-section admin-create-form">
-                            <div className="admin-form-heading">
-                                <h2>Новый фильм</h2>
-                            </div>
+                    {adminSection === 'movies' ? (
+                        <>
+                            {showCreateForm && (
+                                <section className="admin-form-section admin-create-form">
+                                    <div className="admin-form-heading">
+                                        <h2>Новый фильм</h2>
+                                    </div>
 
-                            <MovieForm
-                                movieForm={movieForm}
-                                updateMovieField={updateMovieField}
-                                handleMovieSubmit={handleMovieSubmit}
-                                savingMovie={savingMovie}
-                                isEditing={false}
-                                onCancel={() => requestTarget(null)}
-                            />
-                        </section>
-                    )}
+                                    <MovieForm
+                                        movieForm={movieForm}
+                                        updateMovieField={updateMovieField}
+                                        handleMovieSubmit={handleMovieSubmit}
+                                        savingMovie={savingMovie}
+                                        isEditing={false}
+                                        onCancel={() => requestTarget(null)}
+                                    />
+                                </section>
+                            )}
 
-                    <section className="admin-movies-section">
-                        <div className="admin-list-heading">
-                            <h2>Фильмы в каталоге</h2>
-                            <span>{movies.length} шт.</span>
-                        </div>
+                            <section className="admin-movies-section">
+                                <div className="admin-list-heading">
+                                    <h2>Фильмы в каталоге</h2>
+                                    <span>{movies.length} шт.</span>
+                                </div>
 
-                        {loading ? (
-                            <p className="empty-message">Загружаем фильмы...</p>
-                        ) : error ? (
-                            <p className="admin-error">{error}</p>
-                        ) : movies.length === 0 ? (
-                            <p className="empty-message">Фильмов пока нет.</p>
-                        ) : (
-                            <div className="admin-movie-list">
-                                {movies.map((movie) => {
-                                    const isThisMovieEditing =
-                                        editingMovie?.id === movie.id
+                                {loading ? (
+                                    <p className="empty-message">Загружаем фильмы...</p>
+                                ) : error ? (
+                                    <p className="admin-error">{error}</p>
+                                ) : movies.length === 0 ? (
+                                    <p className="empty-message">Фильмов пока нет.</p>
+                                ) : (
+                                    <div className="admin-movie-list">
+                                        {movies.map((movie) => {
+                                            const isThisMovieEditing =
+                                                editingMovie?.id === movie.id
 
-                                    return (
-                                        <div className="admin-movie-item" key={movie.id}>
-                                            <article className="admin-movie-row">
-                                                <div className="admin-movie-poster">
-                                                    {movie.posterUrl ? (
-                                                        <img src={movie.posterUrl} alt="" />
-                                                    ) : (
-                                                        <span>Нет постера</span>
+                                            return (
+                                                <div className="admin-movie-item" key={movie.id}>
+                                                    <article className="admin-movie-row">
+                                                        <div className="admin-movie-poster">
+                                                            {movie.posterUrl ? (
+                                                                <img src={movie.posterUrl} alt="" />
+                                                            ) : (
+                                                                <span>Нет постера</span>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="admin-movie-details">
+                                                            <h3>{movie.title}</h3>
+                                                            <p>
+                                                                {movie.releaseYear || 'Год не указан'}
+                                                                {' · '}
+                                                                {formatDuration(movie.durationMin)}
+                                                                {' · '}
+                                                                {movie.ageRating}
+                                                            </p>
+                                                        </div>
+
+                                                        <button
+                                                            className="admin-edit-button"
+                                                            type="button"
+                                                            onClick={() => openEditMovie(movie)}
+                                                            disabled={savingMovie}
+                                                        >
+                                                            {isThisMovieEditing
+                                                                ? 'Редактируется'
+                                                                : 'Редактировать'}
+                                                        </button>
+                                                    </article>
+
+                                                    {isThisMovieEditing && (
+                                                        <section className="admin-form-section admin-inline-form">
+                                                            <div className="admin-form-heading">
+                                                                <h2>
+                                                                    Редактирование: {movie.title}
+                                                                </h2>
+                                                            </div>
+
+                                                            <MovieForm
+                                                                movieForm={movieForm}
+                                                                updateMovieField={updateMovieField}
+                                                                handleMovieSubmit={handleMovieSubmit}
+                                                                savingMovie={savingMovie}
+                                                                isEditing
+                                                                onCancel={() => requestTarget(null)}
+                                                            />
+                                                        </section>
                                                     )}
                                                 </div>
-
-                                                <div className="admin-movie-details">
-                                                    <h3>{movie.title}</h3>
-                                                    <p>
-                                                        {movie.releaseYear || 'Год не указан'}
-                                                        {' · '}
-                                                        {formatDuration(movie.durationMin)}
-                                                        {' · '}
-                                                        {movie.ageRating}
-                                                    </p>
-                                                </div>
-
-                                                <button
-                                                    className="admin-edit-button"
-                                                    type="button"
-                                                    onClick={() => openEditMovie(movie)}
-                                                    disabled={savingMovie}
-                                                >
-                                                    {isThisMovieEditing
-                                                        ? 'Редактируется'
-                                                        : 'Редактировать'}
-                                                </button>
-                                            </article>
-
-                                            {isThisMovieEditing && (
-                                                <section className="admin-form-section admin-inline-form">
-                                                    <div className="admin-form-heading">
-                                                        <h2>
-                                                            Редактирование: {movie.title}
-                                                        </h2>
-                                                    </div>
-
-                                                    <MovieForm
-                                                        movieForm={movieForm}
-                                                        updateMovieField={updateMovieField}
-                                                        handleMovieSubmit={handleMovieSubmit}
-                                                        savingMovie={savingMovie}
-                                                        isEditing
-                                                        onCancel={() => requestTarget(null)}
-                                                    />
-                                                </section>
-                                            )}
-                                        </div>
-                                    )
-                                })}
-                            </div>
-                        )}
-                    </section>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </section>
+                        </>
+                    ) : (
+                        <AdminUsers />
+                    )}
                 </main>
             ) : profileOpen && currentUser ? (
+
                 <Profile onBack={() => setProfileOpen(false)} />
             ) : (
                 <main>
@@ -826,10 +923,11 @@ function App() {
                                             {movie.posterUrl && (
                                                 <img
                                                     className="poster-image"
-                                                    src={movie.posterUrl}
+                                                    src={getMediaUrl(movie.posterUrl)}
                                                     alt={movie.title}
                                                 />
                                             )}
+                                       
 
                                             <div className="poster-top">
                                                 <span>{movie.ageRating}</span>
@@ -1057,48 +1155,51 @@ function MovieForm({
             </label>
 
             <label className="admin-wide-field">
-                Ссылка на постер
+                Постер фильма {!isEditing && '*'}
                 <input
-                    name="posterUrl"
-                    type="text"
-                    inputMode="url"
-                    value={movieForm.posterUrl}
+                    name="posterFile"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                     onChange={updateMovieField}
-                    maxLength={500}
-                    placeholder="https://..."
+                    required={!isEditing}
                 />
+
+                {isEditing && movieForm.posterUrl && (
+                    <span>
+                        Текущий постер сохранится, если не выбрать новый.
+                    </span>
+                )}
             </label>
 
             <label className="admin-wide-field">
-                Ссылка на трейлер
+                Трейлер фильма
                 <input
-                    name="trailerUrl"
-                    type="text"
-                    inputMode="url"
-                    value={movieForm.trailerUrl}
+                    name="trailerFile"
+                    type="file"
+                    accept=".mp4,.webm,video/mp4,video/webm"
                     onChange={updateMovieField}
-                    maxLength={500}
-                    placeholder="https://..."
                 />
             </label>
 
             <label>
-                Начало проката
+                Начало проката *
                 <input
                     name="rentalStart"
                     type="date"
                     value={movieForm.rentalStart}
                     onChange={updateMovieField}
+                    required
                 />
             </label>
 
             <label>
-                Конец проката
+                Конец проката *
                 <input
                     name="rentalEnd"
                     type="date"
                     value={movieForm.rentalEnd}
                     onChange={updateMovieField}
+                    required
                 />
             </label>
 

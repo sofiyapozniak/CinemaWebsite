@@ -64,6 +64,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasDefaultValueSql("CURRENT_TIMESTAMP")
             .IsRequired();
 
+        builder.Property(x => x.IsBlocked)
+            .HasColumnName("is_blocked")
+            .HasDefaultValue(false)
+            .IsRequired();
+
         builder.HasOne(x => x.Role)
             .WithMany()
             .HasForeignKey(x => x.RoleId)

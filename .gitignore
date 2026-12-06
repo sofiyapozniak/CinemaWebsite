@@ -18,3 +18,7 @@ publish/
 
 # Переменные окружения
 .env
+
+# Uploaded movie posters
+server/src/CinemaWebsite.Api/wwwroot/posters/*
+!server/src/CinemaWebsite.Api/wwwroot/posters/.gitkeep

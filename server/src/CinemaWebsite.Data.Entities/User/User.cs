@@ -20,5 +20,7 @@ public class User
 
     public DateTime CreatedAt { get; set; }
 
+    public bool IsBlocked { get; set; }
+
     public Role Role { get; set; } = null!;
 }

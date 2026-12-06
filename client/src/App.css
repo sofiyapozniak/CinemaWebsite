@@ -1143,4 +1143,30 @@
     .admin-unsaved-dialog {
         padding: 22px;
     }
+
+    .admin-section-tabs {
+    display: flex;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.admin-section-tabs button {
+    padding: 10px 20px;
+    border: 1px solid #444;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.admin-section-tabs button.active {
+    background: #b78a52;
+    color: #fff;
+    border-color: #b78a52;
+}
+
+.admin-section-tabs button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
 }
