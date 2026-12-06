@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import AuthModal from './AuthModal'
+import Profile from './components/Profile'
 import './App.css'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
@@ -87,6 +88,7 @@ function App() {
 
     const [authOpen, setAuthOpen] = useState(false)
     const [currentUser, setCurrentUser] = useState(null)
+    const [profileOpen, setProfileOpen] = useState(false)
 
     const [adminOpen, setAdminOpen] = useState(false)
     const [formTarget, setFormTarget] = useState(null)
@@ -402,12 +404,13 @@ function App() {
         setUnsavedDialogOpen(false)
     }
 
-    function logout() {
-        localStorage.removeItem('accessToken')
-        setCurrentUser(null)
-        setAdminOpen(false)
-        openTarget(null)
-    }
+   function logout() {
+    localStorage.removeItem('accessToken')
+    setCurrentUser(null)
+    setAdminOpen(false)
+    setProfileOpen(false)
+    openTarget(null)
+}
 
     function toggleAdmin() {
         if (savingMovie) return
@@ -443,6 +446,13 @@ function App() {
             return
         }
 
+        if (target?.type === 'open-profile') {
+            setAdminOpen(false)
+            openTarget(null)
+            setProfileOpen(true)
+            return
+        }
+
         openTarget(target)
     }
 
@@ -466,31 +476,37 @@ function App() {
                     href="#"
                     aria-label="CinemaWebsite — главная"
                     onClick={() => {
+                        if (profileOpen) {
+                            setProfileOpen(false)
+                            return
+                        }
+
                         if (!adminOpen) return
                         toggleAdmin()
                     }}
                 >
                     cin<span>ema</span>
                 </a>
-
-                <nav className="navigation">
-                    <a
-                        href="#afisha"
-                        onClick={() => {
-                            if (adminOpen) toggleAdmin()
-                        }}
-                    >
-                        Афиша
-                    </a>
-                    <a
-                        href="#about"
-                        onClick={() => {
-                            if (adminOpen) toggleAdmin()
-                        }}
-                    >
-                        О проекте
-                    </a>
-                </nav>
+<nav className="navigation">
+    <a
+        href="#afisha"
+        onClick={() => {
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            if (adminOpen) toggleAdmin()
+        }}
+    >
+        Афиша
+    </a>
+    <a
+        href="#about"
+        onClick={() => {
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            if (adminOpen) toggleAdmin()
+        }}
+    >
+        О проекте
+    </a>
+</nav>
 
                 <div className="header-actions">
                     <button
@@ -521,6 +537,23 @@ function App() {
                     {currentUser ? (
                         <div className="user-actions">
                             <span className="user-email">{currentUser.email}</span>
+                            <button
+                                    className="login-button"
+                                    type="button"
+                                    onClick={() => {
+                                        if (adminOpen && formTarget && isDirty) {
+                                            setPendingTarget({ type: 'open-profile' })
+                                            setUnsavedDialogOpen(true)
+                                            return
+                                        }
+
+                                        setAdminOpen(false)
+                                        openTarget(null)
+                                        setProfileOpen(true)
+                                    }}
+                                >
+                                    Личный кабинет
+                                </button>
 
                             {isAdmin && (
                                 <button
@@ -707,6 +740,8 @@ function App() {
                         )}
                     </section>
                 </main>
+            ) : profileOpen && currentUser ? (
+                <Profile onBack={() => setProfileOpen(false)} />
             ) : (
                 <main>
                     <section className="hero">
