@@ -1,4 +1,5 @@
-﻿using CinemaWebsite.BLL.Models.Users;
+﻿
+using CinemaWebsite.BLL.Models.Users;
 using FluentValidation;
 
 namespace CinemaWebsite.BLL.Models.Validators;
@@ -9,7 +10,7 @@ public class ProfileUpdateRequestValidator
     public ProfileUpdateRequestValidator()
     {
         RuleFor(x => x.FirstName)
-            .NotEmpty()
+            .Must(name => !string.IsNullOrWhiteSpace(name))
             .WithMessage("Введите имя.")
             .MaximumLength(100)
             .WithMessage("Имя не должно превышать 100 символов.")
@@ -17,7 +18,7 @@ public class ProfileUpdateRequestValidator
             .WithMessage("Имя содержит недопустимые символы.");
 
         RuleFor(x => x.LastName)
-            .NotEmpty()
+            .Must(name => !string.IsNullOrWhiteSpace(name))
             .WithMessage("Введите фамилию.")
             .MaximumLength(100)
             .WithMessage("Фамилия не должна превышать 100 символов.")

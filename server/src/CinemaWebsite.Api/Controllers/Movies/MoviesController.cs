@@ -44,7 +44,11 @@ public class MoviesController : ControllerBase
         {
             return BadRequest(new
             {
-                errors = exception.Errors.Select(error => error.ErrorMessage)
+                errors = exception.Errors.Select(error => new
+                {
+                    field = error.PropertyName,
+                    message = error.ErrorMessage
+                })
             });
         }
     }
@@ -72,7 +76,11 @@ public class MoviesController : ControllerBase
         {
             return BadRequest(new
             {
-                errors = exception.Errors.Select(error => error.ErrorMessage)
+                errors = exception.Errors.Select(error => new
+                {
+                    field = error.PropertyName,
+                    message = error.ErrorMessage
+                })
             });
         }
     }

@@ -107,10 +107,17 @@ public class AuthService : IAuthService
                 "Неверный email или пароль.");
         }
 
+        if (user.IsBlocked)
+        {
+            throw new InvalidOperationException(
+                "Ваш аккаунт заблокирован. Обратитесь к администрации кинотеатра.");
+        }
+
         var passwordResult = _passwordHasher.VerifyHashedPassword(
             user,
             user.PasswordHash,
             request.Password);
+
 
         if (passwordResult == PasswordVerificationResult.Failed)
         {

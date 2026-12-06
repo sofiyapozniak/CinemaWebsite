@@ -9,23 +9,32 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
     public RegisterRequestValidator()
     {
         RuleFor(x => x.FirstName)
-            .NotEmpty().WithMessage("Введите имя.")
+            .Must(name => !string.IsNullOrWhiteSpace(name))
+            .WithMessage("Введите имя.")
             .MaximumLength(100)
+            .WithMessage("Имя не должно превышать 100 символов.")
             .Matches(@"^[\p{L}\s-]+$")
             .WithMessage("Имя содержит недопустимые символы.");
 
         RuleFor(x => x.LastName)
-            .NotEmpty().WithMessage("Введите фамилию.")
+            .Must(name => !string.IsNullOrWhiteSpace(name))
+            .WithMessage("Введите фамилию.")
             .MaximumLength(100)
+            .WithMessage("Фамилия не должна превышать 100 символов.")
             .Matches(@"^[\p{L}\s-]+$")
             .WithMessage("Фамилия содержит недопустимые символы.");
 
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Введите email.")
-            .EmailAddress().WithMessage("Некорректный email.")
-            .MaximumLength(150)
+            .Must(email => !string.IsNullOrWhiteSpace(email))
+            .WithMessage("Введите email.")
+            .Must(email => email != null &&
+                           email.Trim().Length <= 150)
             .WithMessage("Email не должен превышать 150 символов.")
-            .Matches(@"^[^@\s]+@gmail\.com$")
+            .Must(email => email != null &&
+                           System.Text.RegularExpressions.Regex.IsMatch(
+                               email.Trim(),
+                               @"^[^@\s]+@gmail\.com$",
+                               System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             .WithMessage("Разрешены только адреса электронной почты Gmail.");
 
         RuleFor(x => x.Phone)
@@ -34,8 +43,11 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .WithMessage("Введите белорусский номер в формате +375291234567.");
 
         RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Введите пароль.")
+            .NotEmpty()
+            .WithMessage("Введите пароль.")
             .MinimumLength(8)
-            .MaximumLength(100);
+            .WithMessage("Пароль должен содержать не менее 8 символов.")
+            .MaximumLength(100)
+            .WithMessage("Пароль не должен превышать 100 символов.");
     }
 }

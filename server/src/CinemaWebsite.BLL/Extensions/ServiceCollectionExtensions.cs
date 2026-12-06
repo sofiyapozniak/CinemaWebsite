@@ -66,6 +66,8 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IProfileService, ProfileService>();
 
+        services.AddScoped<IAdminUsersService, AdminUsersService>();
+
         services.AddScoped<
             IValidator<ProfileUpdateRequest>,
             ProfileUpdateRequestValidator>();

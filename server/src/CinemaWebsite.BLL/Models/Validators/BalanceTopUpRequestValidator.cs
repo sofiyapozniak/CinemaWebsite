@@ -1,4 +1,5 @@
-﻿using CinemaWebsite.BLL.Models.Users;
+﻿
+using CinemaWebsite.BLL.Models.Users;
 using FluentValidation;
 
 namespace CinemaWebsite.BLL.Models.Validators;
