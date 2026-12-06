@@ -1170,3 +1170,349 @@
     cursor: not-allowed;
 }
 }
+
+/* Карточки фильмов открывают подробную информацию */
+
+.movie-card {
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+    .movie-card:hover {
+        transform: translateY(-5px);
+    }
+
+    .movie-card:focus-visible {
+        outline: 2px solid #a78bfa;
+        outline-offset: 4px;
+    }
+
+/* Модальное окно фильма */
+
+.movie-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(7px);
+}
+
+.movie-details-modal {
+    position: relative;
+    width: 100%;
+    max-width: 850px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding: 30px;
+    border: 1px solid #493c5e;
+    border-radius: 18px;
+    background: #191625;
+    box-shadow: 0 25px 80px #000b;
+    animation: admin-form-appear 0.2s ease-out;
+}
+
+.movie-modal-close {
+    position: absolute;
+    top: 14px;
+    right: 17px;
+    z-index: 1;
+    width: 38px;
+    height: 38px;
+    border: 1px solid #594b70;
+    border-radius: 50%;
+    background: #100d18;
+    color: #fff;
+    font-size: 27px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+    .movie-modal-close:hover {
+        background: #30263f;
+    }
+
+.movie-modal-content {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 28px;
+    padding-right: 25px;
+}
+
+.movie-modal-poster {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #30263f;
+}
+
+    .movie-modal-poster img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+.movie-modal-no-poster {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 15px;
+    color: #fff;
+    text-align: center;
+}
+
+.movie-modal-info h2 {
+    margin: 8px 0 10px;
+    color: #fff;
+    font-size: 30px;
+    line-height: 1.2;
+}
+
+.movie-modal-original {
+    margin: 0 0 15px;
+    color: #a99bbd;
+}
+
+.movie-modal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 15px 0;
+}
+
+    .movie-modal-meta span {
+        padding: 6px 10px;
+        border: 1px solid #493c5e;
+        border-radius: 6px;
+        color: #d8cde8;
+        font-size: 13px;
+    }
+
+.movie-modal-description {
+    color: #d0c6dd;
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+.movie-modal-detail {
+    color: #b9aecb;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+    .movie-modal-detail strong {
+        color: #fff;
+    }
+
+.movie-modal-sessions {
+    margin-top: 30px;
+    padding-top: 22px;
+    border-top: 1px solid #332a45;
+}
+
+.movie-modal-sessions-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+    .movie-modal-sessions-heading h3 {
+        margin: 5px 0 0;
+        color: #fff;
+        font-size: 23px;
+    }
+
+.movie-modal-session-count {
+    color: #b9aecb;
+    font-size: 14px;
+}
+
+.movie-session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.movie-session-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 20px;
+    padding: 15px 18px;
+    border: 1px solid #332a45;
+    border-radius: 10px;
+    background: #120f1b;
+}
+
+.movie-session-date {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+    .movie-session-date strong {
+        color: #fff;
+        text-transform: capitalize;
+    }
+
+    .movie-session-date span {
+        color: #a99bbd;
+        font-size: 13px;
+    }
+
+.movie-session-time {
+    color: #c4b5fd;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.movie-session-price {
+    color: #fff;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Управление сеансами */
+
+.admin-sessions-section {
+    padding: 25px;
+    border: 1px solid #332a45;
+    border-radius: 14px;
+    background: #191625;
+}
+
+.admin-sessions-description {
+    margin: 8px 0 0;
+    color: #a99bbd;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.admin-session-form {
+    margin: 20px 0 28px;
+    padding: 22px;
+    border: 1px solid #493c5e;
+    border-radius: 10px;
+    background: #120f1b;
+}
+
+.admin-session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.admin-session-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 17px;
+    border: 1px solid #332a45;
+    border-radius: 10px;
+    background: #120f1b;
+}
+
+.admin-session-info {
+    min-width: 0;
+}
+
+    .admin-session-info h3 {
+        margin: 0 0 8px;
+        color: #fff;
+        font-size: 17px;
+    }
+
+    .admin-session-info p {
+        margin: 5px 0;
+        color: #b9aecb;
+        font-size: 14px;
+    }
+
+.admin-session-status {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+    .admin-session-status.active {
+        background: #173d2b;
+        color: #86efac;
+    }
+
+    .admin-session-status.cancelled {
+        background: #51232d;
+        color: #fca5a5;
+    }
+
+.admin-session-actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+@media (max-width: 650px) {
+    .movie-modal-overlay {
+        padding: 10px;
+    }
+
+    .movie-details-modal {
+        max-height: calc(100vh - 20px);
+        padding: 20px;
+    }
+
+    .movie-modal-content {
+        grid-template-columns: 100px minmax(0, 1fr);
+        gap: 15px;
+        padding-right: 15px;
+    }
+
+    .movie-modal-info h2 {
+        font-size: 21px;
+    }
+
+    .movie-modal-description {
+        font-size: 13px;
+    }
+
+    .movie-session-item {
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+    }
+
+    .movie-session-price {
+        grid-column: 1 / -1;
+    }
+
+    .admin-sessions-section {
+        padding: 16px;
+    }
+
+    .admin-session-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-session-actions {
+        width: 100%;
+    }
+
+        .admin-session-actions button {
+            flex: 1;
+        }
+}
+

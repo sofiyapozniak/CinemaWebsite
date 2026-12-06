@@ -24,12 +24,6 @@ public class ExceptionHandlingMiddleware
         }
         catch (Exception exception)
         {
-            _logger.LogError(
-                exception,
-                "Произошла необработанная ошибка при обработке запроса {Method} {Path}",
-                context.Request.Method,
-                context.Request.Path);
-
             if (context.Response.HasStarted)
             {
                 throw;
@@ -39,20 +33,42 @@ public class ExceptionHandlingMiddleware
             {
                 ArgumentException =>
                     (400, "Некорректный запрос",
-                        "Проверьте правильность переданных данных."),
+                        exception.Message),
 
                 UnauthorizedAccessException =>
                     (403, "Доступ запрещён",
-                        "У вас нет прав для выполнения этого действия."),
+                        exception.Message),
 
                 KeyNotFoundException =>
                     (404, "Не найдено",
-                        "Запрашиваемый объект не найден."),
+                        exception.Message),
+
+                InvalidOperationException =>
+                    (409, "Конфликт данных",
+                        exception.Message),
 
                 _ =>
                     (500, "Внутренняя ошибка сервера",
                         "Произошла непредвиденная ошибка. Попробуйте позже.")
             };
+
+            if (statusCode == 500)
+            {
+                _logger.LogError(
+                    exception,
+                    "Произошла необработанная ошибка при обработке запроса {Method} {Path}",
+                    context.Request.Method,
+                    context.Request.Path);
+            }
+            else
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Ошибка запроса {Method} {Path}: {Message}",
+                    context.Request.Method,
+                    context.Request.Path,
+                    exception.Message);
+            }
 
             context.Response.Clear();
             context.Response.StatusCode = statusCode;

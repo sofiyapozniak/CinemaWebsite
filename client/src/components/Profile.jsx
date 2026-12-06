@@ -1,5 +1,5 @@
 ﻿
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './Profile.css'
 
 const API_BASE_URL = (
@@ -8,6 +8,24 @@ const API_BASE_URL = (
 
 const PROFILE_API_URL = `${API_BASE_URL}/api/Profile`
 const BALANCE_API_URL = `${API_BASE_URL}/api/Balance/top-up`
+
+async function getErrorMessage(response) {
+    try {
+        const data = await response.json()
+
+        if (typeof data === 'string') return data
+        if (data.message) return data.message
+        if (data.title) return data.title
+
+        if (data.errors) {
+            return Object.values(data.errors).flat().join(' ')
+        }
+    } catch {
+        // Сервер мог вернуть ответ без JSON.
+    }
+
+    return `Ошибка сервера: ${response.status}`
+}
 
 function Profile({ onBack }) {
     const [profile, setProfile] = useState(null)
@@ -28,18 +46,12 @@ function Profile({ onBack }) {
 
     const token = localStorage.getItem('accessToken')
 
-    useEffect(() => {
-        loadProfile()
-    }, [])
-
-    async function loadProfile() {
+    const loadProfile = useCallback(async () => {
         if (!token) {
-    setError('Необходимо войти в аккаунт.')
-    setLoading(false)
-    return
-}
-        setLoading(true)
-        setError('')
+            setError('Необходимо войти в аккаунт.')
+            setLoading(false)
+            return
+        }
 
         try {
             const response = await fetch(PROFILE_API_URL, {
@@ -65,7 +77,21 @@ function Profile({ onBack }) {
         } finally {
             setLoading(false)
         }
-    }
+    }, [token])
+
+    useEffect(() => {
+        let active = true
+
+        Promise.resolve().then(() => {
+            if (active) {
+                loadProfile()
+            }
+        })
+
+        return () => {
+            active = false
+        }
+    }, [loadProfile])
 
     function updateField(event) {
         const { name, value } = event.target
@@ -80,7 +106,6 @@ function Profile({ onBack }) {
         event.preventDefault()
         setError('')
         setMessage('')
-
         setSaving(true)
 
         try {
@@ -164,23 +189,6 @@ function Profile({ onBack }) {
         } finally {
             setTopUpLoading(false)
         }
-    }
-
-    async function getErrorMessage(response) {
-        try {
-            const data = await response.json()
-
-            if (typeof data === 'string') return data
-            if (data.message) return data.message
-            if (data.title) return data.title
-            if (data.errors) {
-                return Object.values(data.errors).flat().join(' ')
-            }
-        } catch {
-            // Сервер мог вернуть ответ без JSON.
-        }
-
-        return `Ошибка сервера: ${response.status}`
     }
 
     if (loading) {

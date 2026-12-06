@@ -11,6 +11,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using CinemaWebsite.BLL.Models.Users;
 using CinemaWebsite.BLL.Services.Users;
+using CinemaWebsite.BLL.Models.Sessions;
+using CinemaWebsite.BLL.Services.Sessions;
 
 namespace CinemaWebsite.BLL.Extensions;
 
@@ -75,6 +77,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<
             IValidator<BalanceTopUpRequest>,
             BalanceTopUpRequestValidator>();
+
+        services.AddScoped<ISessionsService, SessionsService>();
+
+        services.AddScoped<
+            IValidator<SessionCreateRequest>,
+            SessionCreateRequestValidator>();
+
+        services.AddScoped<
+            IValidator<SessionUpdateRequest>,
+            SessionUpdateRequestValidator>();
 
         return services;
     }
