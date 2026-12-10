@@ -35,6 +35,10 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Database: "Host=db;Port=5432;Database=${POSTGRES_DB:-cinema};Username=${POSTGRES_USER:-cinema_user};Password=${POSTGRES_PASSWORD}"
       Cors__AllowedOrigins__0: ${CLIENT_ORIGIN:-http://localhost:5173}
+      Admin__Email: ${ADMIN_EMAIL:?ADMIN_EMAIL not set}
+      Admin__Password: ${ADMIN_PASSWORD:?ADMIN_PASSWORD not set}
+      Admin__FirstName: ${ADMIN_FIRST_NAME:-Администратор}
+      Admin__LastName: ${ADMIN_LAST_NAME:-SoCinema}
 
   client:
     build:

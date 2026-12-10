@@ -1,6 +1,6 @@
-
 using System.Text;
 using System.Security.Claims;
+using CinemaWebsite.Api.Services;
 using CinemaWebsite.Api.Middleware;
 using CinemaWebsite.BLL.Extensions;
 using CinemaWebsite.BLL.Models.Auth;
@@ -102,6 +102,7 @@ try
             "Connection string 'Database' is not configured.");
 
     builder.Services.AddDal(connectionString);
+    builder.Services.AddScoped<DatabaseInitializer>();
 
     // BLL services
     builder.Services.AddBll(builder.Configuration);
@@ -181,6 +182,14 @@ try
     builder.Services.AddAuthorization();
 
     var app = builder.Build();
+    // Database initialization
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var initializer = scope.ServiceProvider
+            .GetRequiredService<DatabaseInitializer>();
+
+        await initializer.InitializeAsync();
+    }
 
     // HTTP request logging
     app.UseSerilogRequestLogging();

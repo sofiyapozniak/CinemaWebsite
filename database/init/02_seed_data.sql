@@ -141,8 +141,8 @@ VALUES
     'Такаси Ямадзаки',
     'Рюносукэ Камики, Минaми Хамабэ, Хидэтака Ёсиока',
     NULL,
-    '2026-12-01',
-    '2026-12-31'
+    CURRENT_DATE,
+    CURRENT_DATE + 30
 ),
 
 (
@@ -157,8 +157,8 @@ VALUES
     'Фрэнсис Лоуренс',
     'Джозеф Зада, Маккенна Грейс, Джесси Племонс, Рэйф Файнс, Эль Фаннинг',
     NULL,
-    '2026-12-01',
-    '2026-12-31'
+    CURRENT_DATE,
+    CURRENT_DATE + 30
 ),
 
 (
@@ -173,8 +173,8 @@ VALUES
     'Питер Фаррелли',
     'Стивен Джеймс, Энтони Ипполито, Анна-София Робб',
     NULL,
-    '2026-12-01',
-    '2026-12-31'
+    CURRENT_DATE,
+    CURRENT_DATE + 30
 ),
 
 (
@@ -189,8 +189,8 @@ VALUES
     'Натан Филдер, Лэнс Оппенгейм',
     'Элизабет Холмс, Натан Филдер, Лэнс Оппенгейм',
     NULL,
-    '2026-12-01',
-    '2026-12-31'
+    CURRENT_DATE,
+    CURRENT_DATE + 30
 ),
 
 (
@@ -205,8 +205,8 @@ VALUES
     'Тай Уэст',
     'Джонни Депп, Руперт Гринт, Андреа Райзборо, Сэм Клафлин, Дейзи Ридли',
     NULL,
-    '2026-12-01',
-    '2026-12-31'
+    CURRENT_DATE,
+    CURRENT_DATE + 30
 );
 
 
@@ -237,5 +237,58 @@ FROM (
 JOIN public.movies m ON m.title = movie_genre.movie_title
 JOIN public.genres g ON g.name = movie_genre.genre_name;
 
+
+
+-- =========================================
+-- 8. Тестовое расписание сеансов
+-- 3 сеанса в день в течение 5 дней.
+-- Каждый фильм показывается 3 раза.
+-- =========================================
+
+INSERT INTO public.sessions (
+    movie_id,
+    hall_id,
+    start_time,
+    end_time,
+    base_price,
+    status
+)
+SELECT
+    m.id,
+    h.id,
+    CURRENT_DATE + schedule.day_offset + schedule.start_at,
+    CURRENT_DATE + schedule.day_offset + schedule.start_at
+        + make_interval(mins => m.duration_min),
+    schedule.base_price,
+    'active'
+FROM (
+    VALUES
+        (0, TIME '10:00', 'Годзилла: Минус ноль', 15.00),
+        (0, TIME '14:00', 'Голодные игры: Рассвет жатвы', 15.00),
+        (0, TIME '18:00', 'Рокки — это я', 12.00),
+
+        (1, TIME '10:00', 'Увидеть всё', 12.00),
+        (1, TIME '14:00', 'Эбенезер', 12.00),
+        (1, TIME '18:00', 'Годзилла: Минус ноль', 15.00),
+
+        (2, TIME '10:00', 'Голодные игры: Рассвет жатвы', 15.00),
+        (2, TIME '14:00', 'Рокки — это я', 12.00),
+        (2, TIME '18:00', 'Увидеть всё', 12.00),
+
+        (3, TIME '10:00', 'Эбенезер', 12.00),
+        (3, TIME '14:00', 'Годзилла: Минус ноль', 15.00),
+        (3, TIME '18:00', 'Голодные игры: Рассвет жатвы', 15.00),
+
+        (4, TIME '10:00', 'Рокки — это я', 12.00),
+        (4, TIME '14:00', 'Увидеть всё', 12.00),
+        (4, TIME '18:00', 'Эбенезер', 12.00)
+) AS schedule(day_offset, start_at, movie_title, base_price)
+JOIN public.movies m
+    ON m.title = schedule.movie_title
+JOIN public.halls h
+    ON h.name = 'Зал 1'
+JOIN public.cinemas c
+    ON c.id = h.cinema_id
+   AND c.name = 'SoCinema';
 
 COMMIT;
