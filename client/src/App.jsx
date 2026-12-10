@@ -3,6 +3,8 @@ import AuthModal from './AuthModal'
 import AdminUsers from './components/AdminUsers'
 import Profile from './components/Profile'
 import './App.css'
+import AdminSessions from './components/AdminSessions'
+import MovieDetailsModal from './components/MovieDetailsModal'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
@@ -93,6 +95,7 @@ function mapMovieToForm(movie) {
 
 function App() {
     const [movies, setMovies] = useState([])
+    const [selectedMovie, setSelectedMovie] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
@@ -683,12 +686,16 @@ function App() {
                             <h1>
                                 {adminSection === 'movies'
                                     ? 'Управление фильмами'
-                                    : 'Управление пользователями'}
+                                    : adminSection === 'sessions'
+                                        ? 'Управление сеансами'
+                                        : 'Управление пользователями'}
                             </h1>
                             <p>
                                 {adminSection === 'movies'
                                     ? 'Добавляйте новые фильмы и редактируйте информацию о них.'
-                                    : 'Просматривайте пользователей и управляйте доступом к аккаунтам.'}
+                                    : adminSection === 'sessions'
+                                        ? 'Создавайте расписание, изменяйте и отменяйте сеансы.'
+                                        : 'Просматривайте пользователей и управляйте доступом к аккаунтам.'}
                             </p>
                         </div>
 
@@ -712,6 +719,15 @@ function App() {
                             disabled={formTarget !== null}
                         >
                             Фильмы
+                        </button>
+
+                        <button
+                            type="button"
+                            className={adminSection === 'sessions' ? 'active' : ''}
+                            onClick={() => setAdminSection('sessions')}
+                            disabled={formTarget !== null}
+                        >
+                            Сеансы
                         </button>
 
                         <button
@@ -832,6 +848,8 @@ function App() {
                                 )}
                             </section>
                         </>
+                    ) : adminSection === 'sessions' ? (
+                        <AdminSessions movies={movies} />
                     ) : (
                         <AdminUsers />
                     )}
@@ -918,7 +936,20 @@ function App() {
                                 <p className="empty-message">{error}</p>
                             ) : visibleMovies.length > 0 ? (
                                 visibleMovies.map((movie) => (
-                                    <article className="movie-card" key={movie.id}>
+                                    <article
+                                        className="movie-card"
+                                        key={movie.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => setSelectedMovie(movie)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Enter' || event.key === ' ') {
+                                                event.preventDefault()
+                                                setSelectedMovie(movie)
+                                            }
+                                        }}
+                                        aria-label={`Подробнее о фильме ${movie.title}`}
+                                    >
                                         <div className="movie-poster">
                                             {movie.posterUrl && (
                                                 <img
@@ -1037,6 +1068,14 @@ function App() {
                 <AuthModal
                     onClose={() => setAuthOpen(false)}
                     onAuthenticated={(user) => setCurrentUser(user)}
+                />
+            )}
+
+            {selectedMovie && (
+                <MovieDetailsModal
+                    movie={selectedMovie}
+                    onClose={() => setSelectedMovie(null)}
+                    getMediaUrl={getMediaUrl}
                 />
             )}
         </div>

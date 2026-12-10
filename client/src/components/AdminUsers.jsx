@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 const API_BASE_URL = (
     import.meta.env.VITE_API_URL || 'http://localhost:8080'
@@ -12,9 +12,11 @@ function AdminUsers() {
     const [message, setMessage] = useState('')
     const [processingId, setProcessingId] = useState(null)
 
-    async function loadUsers() {
-        setLoading(true)
-        setError('')
+    const loadUsers = useCallback(async (showLoading = true) => {
+        if (showLoading) {
+            setLoading(true)
+            setError('')
+        }
 
         const token = localStorage.getItem('accessToken')
 
@@ -35,7 +37,8 @@ function AdminUsers() {
 
             if (!response.ok) {
                 throw new Error(
-                    data?.message || data?.title || 'Не удалось загрузить пользователей.',
+                    data?.message || data?.title ||
+                    'Не удалось загрузить пользователей.',
                 )
             }
 
@@ -45,11 +48,21 @@ function AdminUsers() {
         } finally {
             setLoading(false)
         }
-    }
+    }, [])
 
     useEffect(() => {
-        loadUsers()
-    }, [])
+        let active = true
+
+        Promise.resolve().then(() => {
+            if (active) {
+                loadUsers(false)
+            }
+        })
+
+        return () => {
+            active = false
+        }
+    }, [loadUsers])
 
     async function toggleBlock(user) {
         const token = localStorage.getItem('accessToken')
@@ -74,7 +87,8 @@ function AdminUsers() {
 
             if (!response.ok) {
                 throw new Error(
-                    data?.message || data?.title || 'Не удалось изменить статус пользователя.',
+                    data?.message || data?.title ||
+                    'Не удалось изменить статус пользователя.',
                 )
             }
 
