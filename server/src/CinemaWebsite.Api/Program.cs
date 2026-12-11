@@ -13,7 +13,7 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using Serilog.Events;
 
-// Начальное логирование ошибок запуска
+// РќР°С‡Р°Р»СЊРЅРѕРµ Р»РѕРіРёСЂРѕРІР°РЅРёРµ РѕС€РёР±РѕРє Р·Р°РїСѓСЃРєР°
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateLogger();
@@ -149,7 +149,7 @@ try
                 ClockSkew = TimeSpan.Zero
             };
 
-            // Проверка существования пользователя и его блокировки
+            // РџСЂРѕРІРµСЂРєР° СЃСѓС‰РµСЃС‚РІРѕРІР°РЅРёСЏ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ Рё РµРіРѕ Р±Р»РѕРєРёСЂРѕРІРєРё
             options.Events = new JwtBearerEvents
             {
                 OnTokenValidated = async context =>
@@ -159,7 +159,7 @@ try
 
                     if (!long.TryParse(userIdValue, out var userId))
                     {
-                        context.Fail("Недействительный токен пользователя.");
+                        context.Fail("РќРµРґРµР№СЃС‚РІРёС‚РµР»СЊРЅС‹Р№ С‚РѕРєРµРЅ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.");
                         return;
                     }
 
@@ -173,7 +173,7 @@ try
 
                     if (user is null || user.IsBlocked)
                     {
-                        context.Fail("Пользователь не найден или заблокирован.");
+                        context.Fail("РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ.");
                     }
                 }
             };
@@ -194,7 +194,7 @@ try
     // HTTP request logging
     app.UseSerilogRequestLogging();
 
-    // Обработка непредвиденных ошибок
+    // РћР±СЂР°Р±РѕС‚РєР° РЅРµРїСЂРµРґРІРёРґРµРЅРЅС‹С… РѕС€РёР±РѕРє
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
     // Swagger UI
@@ -218,7 +218,7 @@ try
 }
 catch (Exception exception)
 {
-    Log.Fatal(exception, "Приложение CinemaWebsite завершило работу с ошибкой");
+    Log.Fatal(exception, "РџСЂРёР»РѕР¶РµРЅРёРµ CinemaWebsite Р·Р°РІРµСЂС€РёР»Рѕ СЂР°Р±РѕС‚Сѓ СЃ РѕС€РёР±РєРѕР№");
 }
 finally
 {

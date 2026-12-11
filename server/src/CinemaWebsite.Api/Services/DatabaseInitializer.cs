@@ -32,13 +32,13 @@ public class DatabaseInitializer
             string.IsNullOrWhiteSpace(password))
         {
             throw new InvalidOperationException(
-                "Не настроены Admin:Email и Admin:Password.");
+                "РќРµ РЅР°СЃС‚СЂРѕРµРЅС‹ Admin:Email Рё Admin:Password.");
         }
 
         if (password.Length < 12)
         {
             throw new InvalidOperationException(
-                "Пароль администратора должен содержать не менее 12 символов.");
+                "РџР°СЂРѕР»СЊ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР° РґРѕР»Р¶РµРЅ СЃРѕРґРµСЂР¶Р°С‚СЊ РЅРµ РјРµРЅРµРµ 12 СЃРёРјРІРѕР»РѕРІ.");
         }
 
         var adminRole = await _context.Roles
@@ -49,7 +49,7 @@ public class DatabaseInitializer
         if (adminRole is null)
         {
             throw new InvalidOperationException(
-                "Роль admin не найдена. Проверьте SQL-файл начального заполнения.");
+                "Р РѕР»СЊ admin РЅРµ РЅР°Р№РґРµРЅР°. РџСЂРѕРІРµСЂСЊС‚Рµ SQL-С„Р°Р№Р» РЅР°С‡Р°Р»СЊРЅРѕРіРѕ Р·Р°РїРѕР»РЅРµРЅРёСЏ.");
         }
 
         var existingUser = await _context.Users
@@ -62,7 +62,7 @@ public class DatabaseInitializer
             if (existingUser.RoleId != adminRole.Id)
             {
                 throw new InvalidOperationException(
-                    "Указанный Admin:Email уже принадлежит обычному пользователю.");
+                    "РЈРєР°Р·Р°РЅРЅС‹Р№ Admin:Email СѓР¶Рµ РїСЂРёРЅР°РґР»РµР¶РёС‚ РѕР±С‹С‡РЅРѕРјСѓ РїРѕР»СЊР·РѕРІР°С‚РµР»СЋ.");
             }
 
             return;
@@ -73,7 +73,7 @@ public class DatabaseInitializer
             RoleId = adminRole.Id,
             Role = adminRole,
             FirstName = _configuration["Admin:FirstName"]
-                ?? "Администратор",
+                ?? "РђРґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂ",
             LastName = _configuration["Admin:LastName"]
                 ?? "SoCinema",
             Email = email,

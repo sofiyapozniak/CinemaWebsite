@@ -794,7 +794,10 @@ function App() {
                                                     <article className="admin-movie-row">
                                                         <div className="admin-movie-poster">
                                                             {movie.posterUrl ? (
-                                                                <img src={movie.posterUrl} alt="" />
+                                                                <img
+                                                                    src={getMediaUrl(movie.posterUrl)}
+                                                                    alt={movie.title}
+                                                                />
                                                             ) : (
                                                                 <span>Нет постера</span>
                                                             )}
