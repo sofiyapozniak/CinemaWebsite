@@ -9,17 +9,32 @@ const API_BASE_URL = (
 const PROFILE_API_URL = `${API_BASE_URL}/api/Profile`
 const BALANCE_API_URL = `${API_BASE_URL}/api/Balance/top-up`
 
+// Сервер возвращает ошибки валидации либо массивом объектов { field, message },
+// либо словарём «поле: список сообщений».
+function getErrorMessages(errors) {
+    const items = Array.isArray(errors)
+        ? errors
+        : Object.values(errors ?? {}).flat()
+
+    return items
+        .map((item) => (typeof item === 'string' ? item : item?.message))
+        .filter(Boolean)
+}
+
 async function getErrorMessage(response) {
     try {
         const data = await response.json()
 
         if (typeof data === 'string') return data
         if (data.message) return data.message
-        if (data.title) return data.title
 
-        if (data.errors) {
-            return Object.values(data.errors).flat().join(' ')
+        const errorMessages = getErrorMessages(data.errors)
+
+        if (errorMessages.length > 0) {
+            return errorMessages.join(' ')
         }
+
+        if (data.title) return data.title
     } catch {
         // Сервер мог вернуть ответ без JSON.
     }
@@ -153,7 +168,7 @@ function Profile({ onBack }) {
             return
         }
 
-        if (Math.round(value * 100) !== value * 100) {
+        if (Number(value.toFixed(2)) !== value) {
             setError('Сумма может содержать не более двух знаков после запятой.')
             return
         }

@@ -1,4 +1,5 @@
 ﻿
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CinemaWebsite.Api.Middleware;
@@ -34,6 +35,11 @@ public class ExceptionHandlingMiddleware
                 ArgumentException =>
                     (400, "Некорректный запрос",
                         exception.Message),
+
+                ValidationException validationException =>
+                    (400, "Некорректный запрос",
+                        string.Join(" ", validationException.Errors
+                            .Select(error => error.ErrorMessage))),
 
                 UnauthorizedAccessException =>
                     (403, "Доступ запрещён",
@@ -83,6 +89,19 @@ public class ExceptionHandlingMiddleware
 
             problemDetails.Extensions["traceId"] =
                 context.TraceIdentifier;
+
+            if (exception is ValidationException failedValidation)
+            {
+                // Тот же формат, что возвращают контроллеры,
+                // обрабатывающие ValidationException самостоятельно.
+                problemDetails.Extensions["errors"] = failedValidation.Errors
+                    .Select(error => new
+                    {
+                        field = error.PropertyName,
+                        message = error.ErrorMessage
+                    })
+                    .ToList();
+            }
 
             context.Response.ContentType = "application/problem+json";
 

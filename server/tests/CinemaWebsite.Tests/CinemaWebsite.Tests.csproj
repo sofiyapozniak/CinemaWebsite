@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CinemaWebsite.BLL\CinemaWebsite.BLL.csproj" />
+    <ProjectReference Include="..\..\src\CinemaWebsite.Api\CinemaWebsite.Api.csproj" />
   </ItemGroup>
 
 </Project>

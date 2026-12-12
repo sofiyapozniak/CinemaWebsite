@@ -73,6 +73,18 @@ function formatDuration(minutes) {
     return `${hours} ч ${remainingMinutes} мин`
 }
 
+// Сервер возвращает ошибки валидации либо массивом объектов { field, message },
+// либо словарём «поле: список сообщений».
+function getErrorMessages(errors) {
+    const items = Array.isArray(errors)
+        ? errors
+        : Object.values(errors ?? {}).flat()
+
+    return items
+        .map((item) => (typeof item === 'string' ? item : item?.message))
+        .filter(Boolean)
+}
+
 function mapMovieToForm(movie) {
     return {
         title: movie.title ?? '',
@@ -412,9 +424,7 @@ function App() {
                     )
                 }
 
-                const validationErrors = responseData?.errors
-                    ? Object.values(responseData.errors).flat().join(' ')
-                    : ''
+                const validationErrors = getErrorMessages(responseData?.errors).join(' ')
 
                 throw new Error(
                     validationErrors ||

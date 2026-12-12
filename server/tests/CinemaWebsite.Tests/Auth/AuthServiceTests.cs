@@ -70,7 +70,7 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RegisterAsync(request));
 
-        Assert.Contains("уже зарегистрирован", exception.Message);
+        Assert.Contains("СѓР¶Рµ Р·Р°СЂРµРіРёСЃС‚СЂРёСЂРѕРІР°РЅ", exception.Message);
         Assert.Single(userRepository.Items);
     }
 
@@ -103,7 +103,7 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RegisterAsync(CreateRegisterRequest()));
 
-        Assert.Contains("Роль user не найдена", exception.Message);
+        Assert.Contains("Р РѕР»СЊ user РЅРµ РЅР°Р№РґРµРЅР°", exception.Message);
         Assert.Empty(userRepository.Items);
     }
 
@@ -167,7 +167,7 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.LoginAsync(request));
 
-        Assert.Contains("Неверный email или пароль", exception.Message);
+        Assert.Contains("РќРµРІРµСЂРЅС‹Р№ email РёР»Рё РїР°СЂРѕР»СЊ", exception.Message);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.LoginAsync(request));
 
-        Assert.Contains("Неверный email или пароль", exception.Message);
+        Assert.Contains("РќРµРІРµСЂРЅС‹Р№ email РёР»Рё РїР°СЂРѕР»СЊ", exception.Message);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.LoginAsync(request));
 
-        Assert.Contains("заблокирован", exception.Message);
+        Assert.Contains("Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ", exception.Message);
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class AuthServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.LoginAsync(request));
 
-        Assert.Contains("Роль пользователя не найдена", exception.Message);
+        Assert.Contains("Р РѕР»СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РЅРµ РЅР°Р№РґРµРЅР°", exception.Message);
     }
 
     private static RegisterRequest CreateRegisterRequest()

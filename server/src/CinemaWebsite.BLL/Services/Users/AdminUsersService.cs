@@ -27,7 +27,7 @@ public class AdminUsersService : IAdminUsersService
         if (userRole == null)
         {
             throw new InvalidOperationException(
-                "Роль user не найдена в базе данных.");
+                "Р РѕР»СЊ user РЅРµ РЅР°Р№РґРµРЅР° РІ Р±Р°Р·Рµ РґР°РЅРЅС‹С….");
         }
 
         var users = await _userRepository.GetAllAsync(
@@ -53,7 +53,7 @@ public class AdminUsersService : IAdminUsersService
         if (userRole == null)
         {
             throw new InvalidOperationException(
-                "Роль user не найдена в базе данных.");
+                "Р РѕР»СЊ user РЅРµ РЅР°Р№РґРµРЅР° РІ Р±Р°Р·Рµ РґР°РЅРЅС‹С….");
         }
 
         var user = await _userRepository.FirstOrDefaultAsync(
