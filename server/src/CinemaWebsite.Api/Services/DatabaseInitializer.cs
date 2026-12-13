@@ -1,4 +1,5 @@
 using CinemaWebsite.DAL;
+using CinemaWebsite.DAL.Schema;
 using CinemaWebsite.Data.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,11 @@ public class DatabaseInitializer
     public async Task InitializeAsync(
         CancellationToken cancellationToken = default)
     {
+        // Идемпотентные дополнения схемы: скрипты инициализации PostgreSQL
+        // выполняются только на пустом томе, поэтому база, созданная раньше,
+        // дополняется здесь. Существующие данные не изменяются.
+        await SchemaUpdates.ApplyAsync(_context, cancellationToken);
+
         var email = _configuration["Admin:Email"]?
             .Trim()
             .ToLowerInvariant();

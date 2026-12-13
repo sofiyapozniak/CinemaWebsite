@@ -39,7 +39,14 @@ try
     });
 
     // Controllers
-    builder.Services.AddControllers();
+    // Ошибки привязки модели (неверный тип значения, некорректный JSON)
+    // возвращаются на русском языке в едином формате.
+    builder.Services.AddControllers()
+        .ConfigureApiBehaviorOptions(options =>
+        {
+            options.InvalidModelStateResponseFactory =
+                InvalidModelStateResponse.Create;
+        });
 
     // CORS
     var allowedOrigins = builder.Configuration
@@ -95,6 +102,17 @@ try
         });
     });
 
+    // Секрет подписи токенов обязателен и должен быть надёжным: с шаблонным,
+    // слабым или ранее раскрытым секретом API не запускается.
+    // Задаётся переменной окружения JWT_SECRET (docker compose) или Jwt__Secret.
+    var jwtSecretRejection = JwtSecretPolicy.GetRejectionReason(
+        builder.Configuration["Jwt:Secret"]);
+
+    if (jwtSecretRejection != null)
+    {
+        throw new InvalidOperationException(jwtSecretRejection);
+    }
+
     // Database
     var connectionString = builder.Configuration
         .GetConnectionString("Database")
@@ -104,8 +122,14 @@ try
     builder.Services.AddDal(connectionString);
     builder.Services.AddScoped<DatabaseInitializer>();
 
+    // Поддержание расписания сеансов на ближайшие 14 дней
+    builder.Services.AddHostedService<ScheduleMaintenanceService>();
+
     // BLL services
     builder.Services.AddBll(builder.Configuration);
+
+    // Электронные билеты: QR-коды, PDF и отправка на почту
+    builder.Services.AddTicketServices(builder.Configuration);
 
     // JWT settings
     var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -120,11 +144,7 @@ try
             out var minutes) ? minutes : 60
     };
 
-    if (Encoding.UTF8.GetByteCount(jwtOptions.Secret) < 32)
-    {
-        throw new InvalidOperationException(
-            "JWT Secret must contain at least 32 bytes.");
-    }
+    // Надёжность секрета уже проверена JwtSecretPolicy при запуске.
 
     var signingKey = new SymmetricSecurityKey(
         Encoding.UTF8.GetBytes(jwtOptions.Secret));
@@ -219,6 +239,10 @@ try
 catch (Exception exception)
 {
     Log.Fatal(exception, "Приложение CinemaWebsite завершило работу с ошибкой");
+
+    // Ненулевой код завершения: Docker перезапустит контейнер,
+    // а в логах останется причина сбоя.
+    Environment.ExitCode = 1;
 }
 finally
 {

@@ -7,6 +7,7 @@ using CinemaWebsite.BLL.Models.Validators;
 using CinemaWebsite.BLL.Services.Auth;
 using CinemaWebsite.DAL.Abstractions;
 using CinemaWebsite.Data.Entities;
+using CinemaWebsite.Tests.Helpers;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 
@@ -300,6 +301,7 @@ public class AuthServiceTests
         return new AuthService(
             userRepository,
             roleRepository,
+            TestMapper.Create(),
             jwtOptions,
             new RegisterRequestValidator(),
             new LoginRequestValidator());

@@ -52,6 +52,8 @@ CREATE TABLE public.bookings (
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
     expires_at timestamp without time zone,
+    -- Когда билеты бронирования последний раз успешно отправлены на почту
+    ticket_email_sent_at timestamp without time zone,
     CONSTRAINT bookings_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'paid'::character varying, 'cancelled'::character varying, 'expired'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.bookings ALTER COLUMN id SET (pg_attver=27748528);
@@ -403,12 +405,20 @@ CREATE TABLE public.tickets (
     booking_id bigint NOT NULL,
     seat_id bigint NOT NULL,
     price numeric(10,2) NOT NULL,
-    CONSTRAINT tickets_price_check CHECK ((price >= (0)::numeric))
+    status character varying(20) DEFAULT 'active'::character varying NOT NULL,
+    -- Случайный код проверки билета из QR-кода; пустой у билетов,
+    -- созданных до его появления
+    verification_code character varying(64),
+    CONSTRAINT tickets_price_check CHECK ((price >= (0)::numeric)),
+    CONSTRAINT tickets_status_check CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'refunded'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.tickets ALTER COLUMN id SET (pg_attver=27947968);
 ALTER TABLE ONLY public.tickets ALTER COLUMN booking_id SET (pg_attver=27947968);
 ALTER TABLE ONLY public.tickets ALTER COLUMN seat_id SET (pg_attver=27947968);
 ALTER TABLE ONLY public.tickets ALTER COLUMN price SET (pg_attver=27947968);
+
+-- Код проверки уникален; частичный индекс не затрагивает билеты без кода.
+CREATE UNIQUE INDEX tickets_verification_code_idx ON public.tickets USING btree (verification_code) WHERE verification_code IS NOT NULL;
 
 
 ALTER TABLE public.tickets OWNER TO cinema_user;
@@ -484,6 +494,8 @@ CREATE TABLE public.users (
     phone character varying(30),
     balance numeric(12,2) DEFAULT 0 NOT NULL,
     is_blocked boolean DEFAULT false NOT NULL,
+    -- Фотография профиля пользователя
+    avatar_url character varying(255),
     CONSTRAINT users_balance_check CHECK ((balance >= (0)::numeric))
 );
 ALTER TABLE ONLY public.users ALTER COLUMN id SET (pg_attver=27030712);

@@ -500,7 +500,9 @@
 .auth-overlay {
     position: fixed;
     inset: 0;
-    z-index: 10000;
+    /* Окно входа открывается и из окна фильма, и из схемы зала,
+       поэтому должно быть выше них. */
+    z-index: 13000;
     display: flex;
     align-items: center;
     justify-content: center;

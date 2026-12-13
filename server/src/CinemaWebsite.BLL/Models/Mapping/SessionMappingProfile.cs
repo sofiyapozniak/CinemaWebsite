@@ -8,9 +8,30 @@ public class SessionMappingProfile : Profile
 {
     public SessionMappingProfile()
     {
-        CreateMap<SessionCreateRequest, Session>();
+        // Id, время окончания, статус и навигации заполняет SessionsService.
+        CreateMap<SessionCreateRequest, Session>()
+            .ForMember(destination => destination.Id,
+                options => options.Ignore())
+            .ForMember(destination => destination.EndTime,
+                options => options.Ignore())
+            .ForMember(destination => destination.Status,
+                options => options.Ignore())
+            .ForMember(destination => destination.Movie,
+                options => options.Ignore())
+            .ForMember(destination => destination.Hall,
+                options => options.Ignore());
 
-        CreateMap<SessionUpdateRequest, Session>();
+        CreateMap<SessionUpdateRequest, Session>()
+            .ForMember(destination => destination.Id,
+                options => options.Ignore())
+            .ForMember(destination => destination.EndTime,
+                options => options.Ignore())
+            .ForMember(destination => destination.Status,
+                options => options.Ignore())
+            .ForMember(destination => destination.Movie,
+                options => options.Ignore())
+            .ForMember(destination => destination.Hall,
+                options => options.Ignore());
 
         CreateMap<Session, SessionResponse>()
             .ForMember(

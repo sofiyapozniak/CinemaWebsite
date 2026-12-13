@@ -1,4 +1,4 @@
-﻿using CinemaWebsite.BLL.Models.Sessions;
+using CinemaWebsite.BLL.Models.Sessions;
 
 namespace CinemaWebsite.BLL.Services.Sessions;
 
@@ -6,6 +6,8 @@ public interface ISessionsService
 {
     Task<IReadOnlyList<SessionResponse>> GetAllAsync(
         bool includeCancelled = false,
+        bool includePast = false,
+        long? movieId = null,
         CancellationToken cancellationToken = default);
 
     Task<SessionResponse?> GetByIdAsync(

@@ -2,6 +2,7 @@
 using CinemaWebsite.BLL.Models.Auth;
 using CinemaWebsite.BLL.Models.Mapping;
 using CinemaWebsite.BLL.Models.Movies;
+using CinemaWebsite.BLL.Models.Bookings;
 using CinemaWebsite.BLL.Models.Validators;
 using CinemaWebsite.BLL.Services.Auth;
 using CinemaWebsite.BLL.Services.Movies;
@@ -9,9 +10,11 @@ using AutoMapper;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using CinemaWebsite.BLL.Models.Users;
 using CinemaWebsite.BLL.Services.Users;
 using CinemaWebsite.BLL.Models.Sessions;
+using CinemaWebsite.BLL.Services.Bookings;
 using CinemaWebsite.BLL.Services.Sessions;
 
 namespace CinemaWebsite.BLL.Extensions;
@@ -43,12 +46,17 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton(jwtOptions);
 
+        // Часы внедряются, чтобы зависимости от времени можно было проверять
+        // в тестах; в приложении всегда системное время.
+        services.TryAddSingleton(TimeProvider.System);
+
         services.AddAutoMapper(
             _ => { },
             typeof(MovieMappingProfile).Assembly);
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMoviesService, MoviesService>();
+        services.AddScoped<IAvatarService, AvatarService>();
 
         services.AddScoped<
             IValidator<RegisterRequest>,
@@ -87,6 +95,23 @@ public static class ServiceCollectionExtensions
         services.AddScoped<
             IValidator<SessionUpdateRequest>,
             SessionUpdateRequestValidator>();
+
+        services.AddScoped<IScheduleService, ScheduleService>();
+
+        services.AddScoped<IBookingService, BookingService>();
+
+        services.AddScoped<
+            IValidator<BookingCreateRequest>,
+            BookingCreateRequestValidator>();
+
+        // Электронные билеты: адрес страницы проверки попадает в QR-код.
+        var ticketOptions = configuration.GetSection(TicketOptions.SectionName)
+                               .Get<TicketOptions>()
+                           ?? new TicketOptions();
+
+        services.AddSingleton(ticketOptions);
+
+        services.AddScoped<ITicketEmailService, TicketEmailService>();
 
         return services;
     }
