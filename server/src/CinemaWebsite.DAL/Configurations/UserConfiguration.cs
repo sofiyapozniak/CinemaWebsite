@@ -69,6 +69,10 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasDefaultValue(false)
             .IsRequired();
 
+        builder.Property(x => x.AvatarUrl)
+            .HasColumnName("avatar_url")
+            .HasMaxLength(255);
+
         builder.HasOne(x => x.Role)
             .WithMany()
             .HasForeignKey(x => x.RoleId)

@@ -1,7 +1,11 @@
-﻿using CinemaWebsite.BLL.Models.Users;
+using System.Data;
+using AutoMapper;
+using CinemaWebsite.BLL.Models.Users;
+using CinemaWebsite.DAL;
 using CinemaWebsite.DAL.Abstractions;
 using CinemaWebsite.Data.Entities;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 
 namespace CinemaWebsite.BLL.Services.Users;
 
@@ -9,6 +13,8 @@ public class ProfileService : IProfileService
 {
     private readonly IBaseRepository<User> _userRepository;
     private readonly IBaseRepository<Transaction> _transactionRepository;
+    private readonly CinemaWebsiteDatabaseContext _context;
+    private readonly IMapper _mapper;
 
     private readonly IValidator<ProfileUpdateRequest> _profileValidator;
     private readonly IValidator<BalanceTopUpRequest> _topUpValidator;
@@ -16,11 +22,15 @@ public class ProfileService : IProfileService
     public ProfileService(
         IBaseRepository<User> userRepository,
         IBaseRepository<Transaction> transactionRepository,
+        CinemaWebsiteDatabaseContext context,
+        IMapper mapper,
         IValidator<ProfileUpdateRequest> profileValidator,
         IValidator<BalanceTopUpRequest> topUpValidator)
     {
         _userRepository = userRepository;
         _transactionRepository = transactionRepository;
+        _context = context;
+        _mapper = mapper;
         _profileValidator = profileValidator;
         _topUpValidator = topUpValidator;
     }
@@ -33,7 +43,7 @@ public class ProfileService : IProfileService
             x => x.Id == userId,
             cancellationToken);
 
-        return user == null ? null : MapToResponse(user);
+        return user == null ? null : _mapper.Map<ProfileResponse>(user);
     }
 
     public async Task<ProfileResponse?> UpdateProfileAsync(
@@ -61,7 +71,7 @@ public class ProfileService : IProfileService
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(user);
+        return _mapper.Map<ProfileResponse>(user);
     }
 
     public async Task<decimal?> TopUpBalanceAsync(
@@ -72,46 +82,43 @@ public class ProfileService : IProfileService
         await _topUpValidator.ValidateAndThrowAsync(
             request, cancellationToken);
 
-        var user = await _userRepository.FirstOrDefaultAsync(
-            x => x.Id == userId,
-            cancellationToken);
+        await using var transaction = await _context.Database
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
 
-        if (user == null)
+        // Сумма добавляется одним SQL-выражением, поэтому параллельная
+        // покупка билета не потеряет изменение баланса.
+        var updatedRows = await _context.Users
+            .Where(x => x.Id == userId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(
+                    x => x.Balance,
+                    x => x.Balance + request.Amount),
+                cancellationToken);
+
+        if (updatedRows == 0)
         {
             return null;
         }
 
-        user.Balance += request.Amount;
-
-        var transaction = new Transaction
-        {
-            UserId = user.Id,
-            Type = "top_up",
-            Amount = request.Amount,
-            CreatedAt = DateTime.SpecifyKind(
-                DateTime.UtcNow,
-                DateTimeKind.Unspecified)
-        };
-
         await _transactionRepository.AddAsync(
-            transaction, cancellationToken);
+            new Transaction
+            {
+                UserId = userId,
+                Type = "top_up",
+                Amount = request.Amount,
+                // Время кинотеатра — как у покупок и возвратов,
+                // чтобы история операций сортировалась корректно.
+                CreatedAt = AppClock.Now
+            },
+            cancellationToken);
 
         await _userRepository.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
-        return user.Balance;
-    }
-
-    private static ProfileResponse MapToResponse(User user)
-    {
-        return new ProfileResponse
-        {
-            Id = user.Id,
-            FirstName = user.FirstName,
-            LastName = user.LastName,
-            Email = user.Email,
-            Phone = user.Phone,
-            Balance = user.Balance,
-            CreatedAt = user.CreatedAt
-        };
+        return await _context.Users
+            .AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => x.Balance)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 }

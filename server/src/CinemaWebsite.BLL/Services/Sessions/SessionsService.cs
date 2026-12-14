@@ -29,6 +29,8 @@ public class SessionsService : ISessionsService
 
     public async Task<IReadOnlyList<SessionResponse>> GetAllAsync(
         bool includeCancelled = false,
+        bool includePast = false,
+        long? movieId = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.Sessions
@@ -41,6 +43,18 @@ public class SessionsService : ISessionsService
         if (!includeCancelled)
         {
             query = query.Where(x => x.Status == "active");
+        }
+
+        // Публичная афиша показывает только сеансы, которые ещё не начались.
+        if (!includePast)
+        {
+            var now = AppClock.Now;
+            query = query.Where(x => x.StartTime > now);
+        }
+
+        if (movieId.HasValue)
+        {
+            query = query.Where(x => x.MovieId == movieId.Value);
         }
 
         var sessions = await query
@@ -152,7 +166,8 @@ public class SessionsService : ISessionsService
 
         var hasTickets = await _context.Tickets
             .AnyAsync(
-                x => x.Booking.SessionId == id,
+                x => x.Status == "active" &&
+                     x.Booking.SessionId == id,
                 cancellationToken);
 
         if (hasTickets)
@@ -227,7 +242,8 @@ public class SessionsService : ISessionsService
 
         var hasTickets = await _context.Tickets
             .AnyAsync(
-                x => x.Booking.SessionId == id,
+                x => x.Status == "active" &&
+                     x.Booking.SessionId == id,
                 cancellationToken);
 
         if (hasTickets)
@@ -259,7 +275,7 @@ public class SessionsService : ISessionsService
 
     private static void ValidateStartTime(DateTime startTime)
     {
-        if (startTime <= DateTime.Now)
+        if (startTime <= AppClock.Now)
         {
             throw new InvalidOperationException(
                 "Нельзя создать сеанс на прошедшее время.");

@@ -22,5 +22,8 @@ public class User
 
     public bool IsBlocked { get; set; }
 
+    // Путь к загруженной фотографии профиля, например /avatars/12-ab12....jpg
+    public string? AvatarUrl { get; set; }
+
     public Role Role { get; set; } = null!;
 }

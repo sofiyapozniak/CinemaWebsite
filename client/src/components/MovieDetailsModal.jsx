@@ -1,5 +1,7 @@
 ﻿
 import { useEffect, useState } from 'react'
+import lockBodyScroll from '../utils/bodyScrollLock'
+import './Booking.css'
 
 const API_BASE_URL = (
     import.meta.env.VITE_API_URL || 'http://localhost:8080'
@@ -32,7 +34,9 @@ function formatSessionTime(value) {
     })
 }
 
-function MovieDetailsModal({ movie, onClose, getMediaUrl }) {
+// onBuy открывает схему зала: гость видит занятые места и цены,
+// выбрать места может только вошедший пользователь.
+function MovieDetailsModal({ movie, onClose, getMediaUrl, onBuy }) {
     const [sessions, setSessions] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -45,7 +49,10 @@ function MovieDetailsModal({ movie, onClose, getMediaUrl }) {
             setError('')
 
             try {
-                const response = await fetch(`${API_BASE_URL}/api/Sessions`)
+                // Сервер отдаёт только будущие активные сеансы этого фильма.
+                const response = await fetch(
+                    `${API_BASE_URL}/api/Sessions?movieId=${movie.id}`,
+                )
 
                 if (!response.ok) {
                     throw new Error('Не удалось загрузить расписание.')
@@ -88,11 +95,11 @@ function MovieDetailsModal({ movie, onClose, getMediaUrl }) {
         }
 
         document.addEventListener('keydown', handleKeyDown)
-        document.body.style.overflow = 'hidden'
+        const unlockScroll = lockBodyScroll()
 
         return () => {
             document.removeEventListener('keydown', handleKeyDown)
-            document.body.style.overflow = ''
+            unlockScroll()
         }
     }, [onClose])
 
@@ -212,6 +219,14 @@ function MovieDetailsModal({ movie, onClose, getMediaUrl }) {
                                     <div className="movie-session-price">
                                         {Number(session.basePrice).toFixed(2)} BYN
                                     </div>
+
+                                    <button
+                                        className="booking-button movie-session-buy"
+                                        type="button"
+                                        onClick={() => onBuy(session)}
+                                    >
+                                        Выбрать места
+                                    </button>
                                 </article>
                             ))}
                         </div>

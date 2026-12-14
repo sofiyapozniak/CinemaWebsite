@@ -22,3 +22,15 @@ publish/
 # Uploaded movie posters
 server/src/CinemaWebsite.Api/wwwroot/posters/*
 !server/src/CinemaWebsite.Api/wwwroot/posters/.gitkeep
+
+# Логи приложения
+logs/
+**/logs/
+
+# Локальные настройки IDE
+.vscode/
+.idea/
+
+# Загруженные аватары пользователей
+server/src/CinemaWebsite.Api/wwwroot/avatars/*
+!server/src/CinemaWebsite.Api/wwwroot/avatars/.gitkeep

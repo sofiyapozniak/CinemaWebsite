@@ -1,6 +1,6 @@
-
 using System.Text;
 using System.Security.Claims;
+using CinemaWebsite.Api.Services;
 using CinemaWebsite.Api.Middleware;
 using CinemaWebsite.BLL.Extensions;
 using CinemaWebsite.BLL.Models.Auth;
@@ -13,7 +13,7 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using Serilog.Events;
 
-// ��������� ����������� ������ �������
+// Начальное логирование ошибок запуска
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateLogger();
@@ -39,7 +39,14 @@ try
     });
 
     // Controllers
-    builder.Services.AddControllers();
+    // Ошибки привязки модели (неверный тип значения, некорректный JSON)
+    // возвращаются на русском языке в едином формате.
+    builder.Services.AddControllers()
+        .ConfigureApiBehaviorOptions(options =>
+        {
+            options.InvalidModelStateResponseFactory =
+                InvalidModelStateResponse.Create;
+        });
 
     // CORS
     var allowedOrigins = builder.Configuration
@@ -95,6 +102,17 @@ try
         });
     });
 
+    // Секрет подписи токенов обязателен и должен быть надёжным: с шаблонным,
+    // слабым или ранее раскрытым секретом API не запускается.
+    // Задаётся переменной окружения JWT_SECRET (docker compose) или Jwt__Secret.
+    var jwtSecretRejection = JwtSecretPolicy.GetRejectionReason(
+        builder.Configuration["Jwt:Secret"]);
+
+    if (jwtSecretRejection != null)
+    {
+        throw new InvalidOperationException(jwtSecretRejection);
+    }
+
     // Database
     var connectionString = builder.Configuration
         .GetConnectionString("Database")
@@ -102,9 +120,16 @@ try
             "Connection string 'Database' is not configured.");
 
     builder.Services.AddDal(connectionString);
+    builder.Services.AddScoped<DatabaseInitializer>();
+
+    // Поддержание расписания сеансов на ближайшие 14 дней
+    builder.Services.AddHostedService<ScheduleMaintenanceService>();
 
     // BLL services
     builder.Services.AddBll(builder.Configuration);
+
+    // Электронные билеты: QR-коды, PDF и отправка на почту
+    builder.Services.AddTicketServices(builder.Configuration);
 
     // JWT settings
     var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -119,11 +144,7 @@ try
             out var minutes) ? minutes : 60
     };
 
-    if (Encoding.UTF8.GetByteCount(jwtOptions.Secret) < 32)
-    {
-        throw new InvalidOperationException(
-            "JWT Secret must contain at least 32 bytes.");
-    }
+    // Надёжность секрета уже проверена JwtSecretPolicy при запуске.
 
     var signingKey = new SymmetricSecurityKey(
         Encoding.UTF8.GetBytes(jwtOptions.Secret));
@@ -148,7 +169,7 @@ try
                 ClockSkew = TimeSpan.Zero
             };
 
-            // �������� ������������� ������������ � ��� ����������
+            // Проверка существования пользователя и его блокировки
             options.Events = new JwtBearerEvents
             {
                 OnTokenValidated = async context =>
@@ -158,7 +179,7 @@ try
 
                     if (!long.TryParse(userIdValue, out var userId))
                     {
-                        context.Fail("���������������� ����� ������������.");
+                        context.Fail("Недействительный токен пользователя.");
                         return;
                     }
 
@@ -172,7 +193,7 @@ try
 
                     if (user is null || user.IsBlocked)
                     {
-                        context.Fail("������������ �� ������ ��� ������������.");
+                        context.Fail("Пользователь не найден или заблокирован.");
                     }
                 }
             };
@@ -181,11 +202,19 @@ try
     builder.Services.AddAuthorization();
 
     var app = builder.Build();
+    // Database initialization
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var initializer = scope.ServiceProvider
+            .GetRequiredService<DatabaseInitializer>();
+
+        await initializer.InitializeAsync();
+    }
 
     // HTTP request logging
     app.UseSerilogRequestLogging();
 
-    // ��������� �������������� ������
+    // Обработка непредвиденных ошибок
     app.UseMiddleware<ExceptionHandlingMiddleware>();
 
     // Swagger UI
@@ -209,7 +238,11 @@ try
 }
 catch (Exception exception)
 {
-    Log.Fatal(exception, "���������� CinemaWebsite ��������� ������ � �������");
+    Log.Fatal(exception, "Приложение CinemaWebsite завершило работу с ошибкой");
+
+    // Ненулевой код завершения: Docker перезапустит контейнер,
+    // а в логах останется причина сбоя.
+    Environment.ExitCode = 1;
 }
 finally
 {

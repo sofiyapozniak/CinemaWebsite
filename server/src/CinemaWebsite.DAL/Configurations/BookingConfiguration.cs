@@ -45,6 +45,10 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
             .HasColumnName("expires_at")
             .HasColumnType("timestamp without time zone");
 
+        builder.Property(x => x.TicketEmailSentAt)
+            .HasColumnName("ticket_email_sent_at")
+            .HasColumnType("timestamp without time zone");
+
         builder.HasOne(x => x.User)
             .WithMany()
             .HasForeignKey(x => x.UserId)

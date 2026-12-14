@@ -1,0 +1,80 @@
+.ticket-verification-page {
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background: #100d18;
+    color: #fff;
+}
+
+.ticket-verification-card {
+    width: min(620px, 100%);
+    padding: 32px;
+    border: 1px solid #493c5e;
+    border-radius: 16px;
+    background: #191625;
+    box-shadow: 0 20px 70px #0008;
+}
+
+.ticket-verification-card h1 {
+    margin: 10px 0;
+    font-size: clamp(26px, 5vw, 36px);
+}
+
+.ticket-verification-card.valid h1 {
+    color: #86efac;
+}
+
+.ticket-verification-card.refunded h1,
+.ticket-verification-card.invalid h1,
+.ticket-verification-card.error h1 {
+    color: #fca5a5;
+}
+
+.ticket-verification-card.not-found h1 {
+    color: #fde68a;
+}
+
+.ticket-verification-card p {
+    color: #d1c7df;
+    line-height: 1.6;
+}
+
+.ticket-verification-details {
+    display: grid;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.ticket-verification-details div {
+    display: grid;
+    grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1.3fr);
+    gap: 12px;
+}
+
+.ticket-verification-details dt {
+    color: #a99bbd;
+}
+
+.ticket-verification-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ticket-verification-home {
+    display: inline-block;
+    margin-top: 20px;
+    color: #c4b5fd;
+}
+
+@media (max-width: 520px) {
+    .ticket-verification-card {
+        padding: 24px 18px;
+    }
+
+    .ticket-verification-details div {
+        grid-template-columns: 1fr;
+        gap: 3px;
+    }
+}

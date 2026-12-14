@@ -1,6 +1,7 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using AutoMapper;
 using CinemaWebsite.BLL.Models.Auth;
 using CinemaWebsite.BLL.Models.Validators;
 using CinemaWebsite.DAL.Abstractions;
@@ -15,6 +16,7 @@ public class AuthService : IAuthService
 {
     private readonly IBaseRepository<User> _userRepository;
     private readonly IBaseRepository<Role> _roleRepository;
+    private readonly IMapper _mapper;
     private readonly PasswordHasher<User> _passwordHasher;
     private readonly JwtOptions _jwtOptions;
     private readonly IValidator<RegisterRequest> _registerValidator;
@@ -23,12 +25,14 @@ public class AuthService : IAuthService
     public AuthService(
         IBaseRepository<User> userRepository,
         IBaseRepository<Role> roleRepository,
+        IMapper mapper,
         JwtOptions jwtOptions,
         IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
+        _mapper = mapper;
         _jwtOptions = jwtOptions;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
@@ -64,19 +68,16 @@ public class AuthService : IAuthService
                 "Роль user не найдена в базе данных.");
         }
 
-        var user = new User
-        {
-            RoleId = userRole.Id,
-            Role = userRole,
-            FirstName = request.FirstName.Trim(),
-            LastName = request.LastName.Trim(),
-            Email = email,
-            Phone = request.Phone?.Trim(),
-            Balance = 0,
-            CreatedAt = DateTime.SpecifyKind(
-                DateTime.UtcNow,
-                DateTimeKind.Unspecified)
-        };
+        // Данные запроса переносятся маппингом; роль, пароль, баланс
+        // и дата регистрации заполняются здесь.
+        var user = _mapper.Map<User>(request);
+
+        user.RoleId = userRole.Id;
+        user.Role = userRole;
+        user.Balance = 0;
+        user.CreatedAt = DateTime.SpecifyKind(
+            DateTime.UtcNow,
+            DateTimeKind.Unspecified);
 
         user.PasswordHash = _passwordHasher.HashPassword(
             user,

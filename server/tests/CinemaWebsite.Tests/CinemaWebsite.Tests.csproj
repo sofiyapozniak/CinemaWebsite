@@ -21,6 +21,20 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CinemaWebsite.BLL\CinemaWebsite.BLL.csproj" />
+    <ProjectReference Include="..\..\src\CinemaWebsite.Api\CinemaWebsite.Api.csproj" />
+  </ItemGroup>
+
+  <!-- SQL-скрипты инициализации нужны интеграционным тестам
+       для создания отдельной тестовой базы. -->
+  <ItemGroup>
+    <None Include="..\..\..\database\init\01_schema.sql" Link="Seed\01_schema.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\database\init\02_seed_data.sql" Link="Seed\02_seed_data.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\database\init\03_seed_sessions.sql" Link="Seed\03_seed_sessions.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Постер из wwwroot приложения нужен тестам PDF-билета. -->
+  <ItemGroup>
+    <None Include="..\..\src\CinemaWebsite.Api\wwwroot\posters\godzilla.jpg" Link="wwwroot\posters\godzilla.jpg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

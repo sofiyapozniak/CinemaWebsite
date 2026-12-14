@@ -46,7 +46,7 @@ public class AdminUsersController : ControllerBase
         {
             return BadRequest(new
             {
-                message = "Нельзя заблокировать собственный аккаунт."
+                message = "РќРµР»СЊР·СЏ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°С‚СЊ СЃРѕР±СЃС‚РІРµРЅРЅС‹Р№ Р°РєРєР°СѓРЅС‚."
             });
         }
 
@@ -57,13 +57,13 @@ public class AdminUsersController : ControllerBase
         {
             return NotFound(new
             {
-                message = "Пользователь не найден."
+                message = "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ."
             });
         }
 
         return Ok(new
         {
-            message = "Пользователь заблокирован.",
+            message = "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ.",
             user
         });
     }
@@ -80,13 +80,13 @@ public class AdminUsersController : ControllerBase
         {
             return NotFound(new
             {
-                message = "Пользователь не найден."
+                message = "РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РЅРµ РЅР°Р№РґРµРЅ."
             });
         }
 
         return Ok(new
         {
-            message = "Блокировка пользователя снята.",
+            message = "Р‘Р»РѕРєРёСЂРѕРІРєР° РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ СЃРЅСЏС‚Р°.",
             user
         });
     }

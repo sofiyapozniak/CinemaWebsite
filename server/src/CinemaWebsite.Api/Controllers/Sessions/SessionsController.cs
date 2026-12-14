@@ -16,20 +16,24 @@ public class SessionsController : ControllerBase
         _sessionsService = sessionsService;
     }
 
-    // Все активные сеансы — доступны всем посетителям
+    // Будущие активные сеансы — доступны всем посетителям.
+    // Необязательный параметр movieId ограничивает выдачу одним фильмом.
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetAll(
+        [FromQuery] long? movieId,
         CancellationToken cancellationToken)
     {
         var sessions = await _sessionsService.GetAllAsync(
             includeCancelled: false,
+            includePast: false,
+            movieId: movieId,
             cancellationToken);
 
         return Ok(sessions);
     }
 
-    // Все сеансы, включая отменённые — только администратор
+    // Все сеансы, включая прошедшие и отменённые — только администратор
     [HttpGet("admin")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> GetAllForAdmin(
@@ -37,7 +41,8 @@ public class SessionsController : ControllerBase
     {
         var sessions = await _sessionsService.GetAllAsync(
             includeCancelled: true,
-            cancellationToken);
+            includePast: true,
+            cancellationToken: cancellationToken);
 
         return Ok(sessions);
     }

@@ -9,4 +9,7 @@ public class ProfileResponse
     public string? Phone { get; set; }
     public decimal Balance { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    // Адрес фотографии профиля, например /avatars/12-ab12....jpg; null — фото нет.
+    public string? AvatarUrl { get; set; }
 }

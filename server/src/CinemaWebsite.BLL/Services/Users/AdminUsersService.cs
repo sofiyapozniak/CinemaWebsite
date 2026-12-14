@@ -1,3 +1,4 @@
+using AutoMapper;
 using CinemaWebsite.BLL.Models.Users;
 using CinemaWebsite.DAL.Abstractions;
 using CinemaWebsite.Data.Entities;
@@ -8,13 +9,16 @@ public class AdminUsersService : IAdminUsersService
 {
     private readonly IBaseRepository<User> _userRepository;
     private readonly IBaseRepository<Role> _roleRepository;
+    private readonly IMapper _mapper;
 
     public AdminUsersService(
         IBaseRepository<User> userRepository,
-        IBaseRepository<Role> roleRepository)
+        IBaseRepository<Role> roleRepository,
+        IMapper mapper)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
+        _mapper = mapper;
     }
 
     public async Task<IReadOnlyList<AdminUserResponse>> GetUsersAsync(
@@ -27,7 +31,7 @@ public class AdminUsersService : IAdminUsersService
         if (userRole == null)
         {
             throw new InvalidOperationException(
-                "���� user �� ������� � ���� ������.");
+                "Роль user не найдена в базе данных.");
         }
 
         var users = await _userRepository.GetAllAsync(
@@ -37,7 +41,7 @@ public class AdminUsersService : IAdminUsersService
             .Where(user => user.RoleId == userRole.Id)
             .OrderBy(user => user.LastName)
             .ThenBy(user => user.FirstName)
-            .Select(MapToResponse)
+            .Select(user => _mapper.Map<AdminUserResponse>(user))
             .ToList();
     }
 
@@ -53,7 +57,7 @@ public class AdminUsersService : IAdminUsersService
         if (userRole == null)
         {
             throw new InvalidOperationException(
-                "���� user �� ������� � ���� ������.");
+                "Роль user не найдена в базе данных.");
         }
 
         var user = await _userRepository.FirstOrDefaultAsync(
@@ -67,25 +71,12 @@ public class AdminUsersService : IAdminUsersService
 
         user.IsBlocked = isBlocked;
 
-        _userRepository.Update(user);
+        // Пользователь уже отслеживается контекстом, поэтому сохраняется
+        // только изменённое поле: устарёвшее значение баланса не перезапишет
+        // результат параллельной покупки билета или пополнения.
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 
-        return MapToResponse(user);
-    }
-
-    private static AdminUserResponse MapToResponse(User user)
-    {
-        return new AdminUserResponse
-        {
-            Id = user.Id,
-            FirstName = user.FirstName,
-            LastName = user.LastName,
-            Email = user.Email,
-            Phone = user.Phone,
-            Balance = user.Balance,
-            CreatedAt = user.CreatedAt,
-            IsBlocked = user.IsBlocked
-        };
+        return _mapper.Map<AdminUserResponse>(user);
     }
 }

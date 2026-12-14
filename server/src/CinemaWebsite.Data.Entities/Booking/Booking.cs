@@ -14,7 +14,12 @@ public class Booking
 
     public DateTime CreatedAt { get; set; }
 
+    // Когда билеты этого бронирования последний раз успешно отправлены на почту.
+    public DateTime? TicketEmailSentAt { get; set; }
+
     public User User { get; set; } = null!;
 
     public Session Session { get; set; } = null!;
+
+    public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
 }

@@ -17,4 +17,6 @@ public class AdminUserResponse
     public DateTime CreatedAt { get; set; }
 
     public bool IsBlocked { get; set; }
+
+    public string? AvatarUrl { get; set; }
 }

@@ -5,6 +5,9 @@ import Profile from './components/Profile'
 import './App.css'
 import AdminSessions from './components/AdminSessions'
 import MovieDetailsModal from './components/MovieDetailsModal'
+import BookingModal from './components/BookingModal'
+import TicketVerificationPage from './components/TicketVerificationPage'
+import { UNAUTHORIZED_EVENT } from './api'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
@@ -73,6 +76,18 @@ function formatDuration(minutes) {
     return `${hours} ч ${remainingMinutes} мин`
 }
 
+// Сервер возвращает ошибки валидации либо массивом объектов { field, message },
+// либо словарём «поле: список сообщений».
+function getErrorMessages(errors) {
+    const items = Array.isArray(errors)
+        ? errors
+        : Object.values(errors ?? {}).flat()
+
+    return items
+        .map((item) => (typeof item === 'string' ? item : item?.message))
+        .filter(Boolean)
+}
+
 function mapMovieToForm(movie) {
     return {
         title: movie.title ?? '',
@@ -120,6 +135,9 @@ function App() {
 
     const [pendingTarget, setPendingTarget] = useState(null)
     const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false)
+
+    // Сеанс, для которого открыта покупка билетов
+    const [bookingSession, setBookingSession] = useState(null)
 
     const isAdmin = currentUser?.role === 'admin'
     const editingMovie = formTarget?.type === 'edit' ? formTarget.movie : null
@@ -212,6 +230,19 @@ function App() {
         }
 
         restoreSession()
+    }, [])
+
+    // Если токен больше недействителен, интерфейс возвращается в режим гостя.
+    useEffect(() => {
+        function handleUnauthorized() {
+            setCurrentUser(null)
+        }
+
+        window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+
+        return () => {
+            window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+        }
     }, [])
 
     // Предупреждение браузера при обновлении или закрытии страницы.
@@ -412,9 +443,7 @@ function App() {
                     )
                 }
 
-                const validationErrors = responseData?.errors
-                    ? Object.values(responseData.errors).flat().join(' ')
-                    : ''
+                const validationErrors = getErrorMessages(responseData?.errors).join(' ')
 
                 throw new Error(
                     validationErrors ||
@@ -476,6 +505,13 @@ function App() {
     openTarget(null)
 }
 
+    // Ведёт в личный кабинет из схемы зала, закрывая её и окно фильма.
+    function openProfile() {
+        setBookingSession(null)
+        setSelectedMovie(null)
+        setProfileOpen(true)
+    }
+
     function toggleAdmin() {
         if (savingMovie) return
 
@@ -530,6 +566,19 @@ function App() {
         if (saved) {
             applyPendingAction(target)
         }
+    }
+
+    const verificationParams = new URLSearchParams(window.location.search)
+    const ticketNumber = verificationParams.get('ticket')
+    const ticketCode = verificationParams.get('code')
+
+    if (ticketNumber || ticketCode) {
+        return (
+            <TicketVerificationPage
+                number={ticketNumber ?? ''}
+                code={ticketCode ?? ''}
+            />
+        )
     }
 
     return (
@@ -794,7 +843,10 @@ function App() {
                                                     <article className="admin-movie-row">
                                                         <div className="admin-movie-poster">
                                                             {movie.posterUrl ? (
-                                                                <img src={movie.posterUrl} alt="" />
+                                                                <img
+                                                                    src={getMediaUrl(movie.posterUrl)}
+                                                                    alt={movie.title}
+                                                                />
                                                             ) : (
                                                                 <span>Нет постера</span>
                                                             )}
@@ -1074,8 +1126,28 @@ function App() {
             {selectedMovie && (
                 <MovieDetailsModal
                     movie={selectedMovie}
-                    onClose={() => setSelectedMovie(null)}
+                    // Пока открыта схема зала или окно входа, окно фильма
+                    // не закрывается (в том числе по Escape).
+                    onClose={() => {
+                        if (!bookingSession && !authOpen) setSelectedMovie(null)
+                    }}
                     getMediaUrl={getMediaUrl}
+                    onBuy={(session) => setBookingSession(session)}
+                />
+            )}
+
+            {/* Гость видит схему зала без возможности выбрать места. */}
+            {bookingSession && (
+                <BookingModal
+                    session={bookingSession}
+                    currentUser={currentUser}
+                    onClose={() => {
+                        if (!authOpen) setBookingSession(null)
+                    }}
+                    onRequireAuth={() => setAuthOpen(true)}
+                    // После покупки и при нехватке средств ведём в личный кабинет.
+                    onShowTickets={openProfile}
+                    onTopUp={openProfile}
                 />
             )}
         </div>
