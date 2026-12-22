@@ -3,6 +3,8 @@ namespace CinemaWebsite.BLL.Models.Movies;
 
 public class MovieResponse
 {
+    public List<string> Genres { get; set; } = new();
+
     public long Id { get; set; }
 
     public string Title { get; set; } = null!;

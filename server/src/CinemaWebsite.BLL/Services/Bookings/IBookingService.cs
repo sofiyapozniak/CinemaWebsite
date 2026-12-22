@@ -7,7 +7,10 @@ public interface IBookingService
 {
     Task<SessionSeatsResponse> GetSessionSeatsAsync(
         long sessionId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        long? userId = null);
+
+    Task<SessionSeatsResponse> HoldAsync(long userId, BookingCreateRequest request, CancellationToken cancellationToken = default);
 
     Task<BookingResponse> PurchaseAsync(
         long userId,

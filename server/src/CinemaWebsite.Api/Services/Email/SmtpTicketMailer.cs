@@ -91,7 +91,10 @@ public class SmtpTicketMailer : ITicketMailer
                 token);
 
             await client.SendAsync(message, token);
-            await client.DisconnectAsync(true, token);
+            // После успешного DATA сервер уже принял письмо. Ошибка QUIT не должна
+            // запускать повторную доставку того же письма.
+            try { await client.DisconnectAsync(true, token); }
+            catch (Exception exception) when (exception is IOException or SmtpProtocolException or SmtpCommandException or OperationCanceledException) { }
         }
         catch (OperationCanceledException)
             when (!cancellationToken.IsCancellationRequested)

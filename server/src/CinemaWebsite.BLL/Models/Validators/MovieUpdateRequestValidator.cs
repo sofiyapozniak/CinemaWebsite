@@ -57,7 +57,7 @@ public class MovieUpdateRequestValidator
             .NotEqual(default(DateOnly))
             .WithMessage("Укажите дату окончания проката.")
             .GreaterThanOrEqualTo(x => x.RentalStart)
-            .WithMessage("Дата окончания проката не может быть раньше даты начала.");
+            .WithMessage("Дата окончания проката не может быть раньше даты начала проката.");
 
         RuleFor(x => x.Poster)
             .Must(file => file == null || file.Length > 0)

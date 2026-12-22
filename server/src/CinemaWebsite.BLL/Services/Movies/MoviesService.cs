@@ -1,8 +1,12 @@
+using CinemaWebsite.DAL;
+using CinemaWebsite.Data.Entities;
+using CinemaWebsite.BLL.Services.Documents;
+using Microsoft.EntityFrameworkCore;
 ﻿
 using AutoMapper;
 using CinemaWebsite.BLL.Models.Movies;
 using CinemaWebsite.BLL.Models.Validators;
-using CinemaWebsite.Data.Entities;
+
 using CinemaWebsite.DAL.Abstractions;
 using FluentValidation;
 using Microsoft.AspNetCore.Hosting;
@@ -13,22 +17,35 @@ public class MoviesService : IMoviesService
 {
     private readonly IBaseRepository<Movie> _movieRepository;
     private readonly IMapper _mapper;
-    private readonly IWebHostEnvironment _environment;
+    private readonly CinemaWebsiteDatabaseContext _db;
+    private readonly DocumentsService _documents;
     private readonly IValidator<MovieCreateRequest> _createValidator;
     private readonly IValidator<MovieUpdateRequest> _updateValidator;
 
     public MoviesService(
         IBaseRepository<Movie> movieRepository,
         IMapper mapper,
-        IWebHostEnvironment environment,
+        CinemaWebsiteDatabaseContext db,
+        DocumentsService documents,
         IValidator<MovieCreateRequest> createValidator,
         IValidator<MovieUpdateRequest> updateValidator)
     {
         _movieRepository = movieRepository;
         _mapper = mapper;
-        _environment = environment;
+        _db = db;
+        _documents = documents;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
+    }
+
+    public async Task<MovieResponse?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var movie = await _db.Movies.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (movie == null) return null;
+        var response = _mapper.Map<MovieResponse>(movie);
+        response.Genres = await _db.MovieGenres.AsNoTracking().Where(x => x.MovieId == id)
+            .OrderBy(x => x.Genre.Name).Select(x => x.Genre.Name).ToListAsync(cancellationToken);
+        return response;
     }
 
     public async Task<IReadOnlyList<MovieResponse>> GetAllAsync(
@@ -52,17 +69,20 @@ public class MoviesService : IMoviesService
 
         var movie = _mapper.Map<Movie>(request);
 
-        movie.PosterUrl = await SaveFileAsync(
-            request.Poster!, "posters", cancellationToken);
-
-        if (request.Trailer != null)
+        movie.PosterUrl = string.Empty;
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var uploaded = new List<Document>();
+        var committing = false;
+        try
         {
-            movie.TrailerUrl = await SaveFileAsync(
-                request.Trailer, "trailers", cancellationToken);
+            await _documents.StageAsync(movie, request.Poster!, "poster", uploaded, cancellationToken);
+            if (request.Trailer != null) await _documents.StageAsync(movie, request.Trailer, "trailer", uploaded, cancellationToken);
+            await _movieRepository.AddAsync(movie, cancellationToken);
+            await _movieRepository.SaveChangesAsync(cancellationToken);
+            committing = true;
+            await transaction.CommitAsync(cancellationToken);
         }
-
-        await _movieRepository.AddAsync(movie, cancellationToken);
-        await _movieRepository.SaveChangesAsync(cancellationToken);
+        catch { if (!committing) await _documents.CleanupAsync(uploaded); throw; }
 
         return _mapper.Map<MovieResponse>(movie);
     }
@@ -75,9 +95,9 @@ public class MoviesService : IMoviesService
         await _updateValidator.ValidateAndThrowAsync(
             request, cancellationToken);
 
-        var movie = await _movieRepository.FirstOrDefaultAsync(
-            movie => movie.Id == id,
-            cancellationToken);
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var movie = await _db.Movies.FromSqlInterpolated($"SELECT * FROM movies WHERE id = {id} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (movie == null)
         {
@@ -86,48 +106,27 @@ public class MoviesService : IMoviesService
 
         _mapper.Map(request, movie);
 
-        if (request.Poster != null)
+        var uploaded = new List<Document>();
+        var committing = false;
+        try
         {
-            movie.PosterUrl = await SaveFileAsync(
-                request.Poster, "posters", cancellationToken);
+            if (request.Poster != null)
+            {
+                await _documents.ClearPrimaryAsync(id, "poster", cancellationToken);
+                await _documents.StageAsync(movie, request.Poster, "poster", uploaded, cancellationToken);
+            }
+            if (request.Trailer != null)
+            {
+                await _documents.ClearPrimaryAsync(id, "trailer", cancellationToken);
+                await _documents.StageAsync(movie, request.Trailer, "trailer", uploaded, cancellationToken);
+            }
+            await _movieRepository.SaveChangesAsync(cancellationToken);
+            committing = true;
+            await transaction.CommitAsync(cancellationToken);
         }
-
-        if (request.Trailer != null)
-        {
-            movie.TrailerUrl = await SaveFileAsync(
-                request.Trailer, "trailers", cancellationToken);
-        }
-
-        await _movieRepository.SaveChangesAsync(cancellationToken);
+        catch { if (!committing) await _documents.CleanupAsync(uploaded); throw; }
 
         return _mapper.Map<MovieResponse>(movie);
     }
 
-    private async Task<string> SaveFileAsync(
-        Microsoft.AspNetCore.Http.IFormFile file,
-        string folder,
-        CancellationToken cancellationToken)
-    {
-        var webRoot = _environment.WebRootPath;
-
-        if (string.IsNullOrWhiteSpace(webRoot))
-        {
-            webRoot = Path.Combine(
-                _environment.ContentRootPath, "wwwroot");
-        }
-
-        var directory = Path.Combine(webRoot, folder);
-        Directory.CreateDirectory(directory);
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var fileName = $"{Guid.NewGuid()}{extension}";
-        var filePath = Path.Combine(directory, fileName);
-
-        await using var stream = new FileStream(
-            filePath, FileMode.CreateNew, FileAccess.Write);
-
-        await file.CopyToAsync(stream, cancellationToken);
-
-        return $"/{folder}/{fileName}";
-    }
 }

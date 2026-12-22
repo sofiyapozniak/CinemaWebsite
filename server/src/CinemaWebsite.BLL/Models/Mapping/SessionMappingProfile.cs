@@ -39,7 +39,7 @@ public class SessionMappingProfile : Profile
                 options => options.MapFrom(source => source.Movie.Title))
             .ForMember(
                 destination => destination.PosterUrl,
-                options => options.MapFrom(source => source.Movie.PosterUrl))
+                options => options.MapFrom(source => source.Movie.MediaPosterUrl))
             .ForMember(
                 destination => destination.DurationMin,
                 options => options.MapFrom(source => source.Movie.DurationMin))

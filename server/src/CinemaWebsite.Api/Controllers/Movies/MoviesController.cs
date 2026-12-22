@@ -27,8 +27,18 @@ public class MoviesController : ControllerBase
         return Ok(movies);
     }
 
+    [AllowAnonymous]
+    [HttpGet("{id:long}")]
+    public async Task<IActionResult> Get(long id, CancellationToken cancellationToken)
+    {
+        var movie = await _moviesService.GetByIdAsync(id, cancellationToken);
+        return movie == null ? NotFound(new { message = "Фильм не найден." }) : Ok(movie);
+    }
+
     [Authorize(Roles = "admin")]
     [HttpPost]
+    [RequestSizeLimit(550_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 550_000_000)]
     public async Task<IActionResult> Create(
         [FromForm] MovieCreateRequest request,
         CancellationToken cancellationToken)
@@ -55,6 +65,8 @@ public class MoviesController : ControllerBase
 
     [Authorize(Roles = "admin")]
     [HttpPut("{id:long}")]
+    [RequestSizeLimit(550_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 550_000_000)]
     public async Task<IActionResult> Update(
         long id,
         [FromForm] MovieUpdateRequest request,

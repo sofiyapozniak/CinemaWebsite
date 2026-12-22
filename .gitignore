@@ -34,3 +34,4 @@ logs/
 # Загруженные аватары пользователей
 server/src/CinemaWebsite.Api/wwwroot/avatars/*
 !server/src/CinemaWebsite.Api/wwwroot/avatars/.gitkeep
+secrets/

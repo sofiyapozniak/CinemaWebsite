@@ -120,6 +120,8 @@ try
             "Connection string 'Database' is not configured.");
 
     builder.Services.AddDal(connectionString);
+    builder.Services.Configure<CinemaWebsite.DAL.Storage.MinioOptions>(builder.Configuration.GetSection("Minio"));
+    builder.Services.AddScoped<CinemaWebsite.DAL.Abstractions.IObjectStorage, CinemaWebsite.DAL.Storage.MinioObjectStorage>();
     builder.Services.AddScoped<DatabaseInitializer>();
 
     // Поддержание расписания сеансов на ближайшие 14 дней

@@ -36,6 +36,8 @@ public sealed class FakeSmtpServer : IAsyncDisposable
 
     public int Port { get; }
 
+    public bool RejectQuit { get; set; }
+
     private volatile bool _rejectAuthentication;
 
     // Имитирует неверный пароль приложения: сервер отклоняет вход.
@@ -191,7 +193,7 @@ public sealed class FakeSmtpServer : IAsyncDisposable
                 }
                 else if (command.StartsWith("QUIT"))
                 {
-                    await WriteResponseAsync(stream, "221 Bye", timeout.Token);
+                    await WriteResponseAsync(stream, RejectQuit ? "500 QUIT failed" : "221 Bye", timeout.Token);
 
                     return;
                 }

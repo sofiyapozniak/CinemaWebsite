@@ -1146,8 +1146,11 @@
         padding: 22px;
     }
 
-    .admin-section-tabs {
+}
+
+.admin-section-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin: 24px 0;
 }
@@ -1156,21 +1159,21 @@
     padding: 10px 20px;
     border: 1px solid #444;
     border-radius: 8px;
-    background: transparent;
-    color: inherit;
+    background: #302939;
+    color: #f5efff;
+    font: inherit;
     cursor: pointer;
 }
 
 .admin-section-tabs button.active {
-    background: #b78a52;
+    background: #5543a3;
     color: #fff;
-    border-color: #b78a52;
+    border-color: #7862cc;
 }
 
 .admin-section-tabs button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-}
 }
 
 /* Карточки фильмов открывают подробную информацию */

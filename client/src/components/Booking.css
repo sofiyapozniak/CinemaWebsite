@@ -91,6 +91,19 @@
     background: #30263f;
 }
 
+    .booking-seat-demo.seat-comfort {
+        border-color: #9a7fd1;
+        background: #362a55;
+    }
+
+    .booking-seat-demo.seat-vip {
+        width: 24px;
+        height: 19px;
+        border-color: #d9a441;
+        background: #40311c;
+        border-radius: 6px 6px 4px 4px;
+    }
+
     .booking-seat-demo.selected {
         border-color: #7770ff;
         background: #7770ff;
@@ -113,6 +126,12 @@
     font-size: 14px;
 }
 
+.booking-type-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .booking-screen {
     width: min(420px, 80%);
     height: 9px;
@@ -130,6 +149,7 @@
     border: 1px solid #332a45;
     border-radius: 14px;
     background: #120f1b;
+    overflow-x: auto;
 }
 
 .booking-row {
@@ -137,6 +157,8 @@
     align-items: center;
     justify-content: center;
     gap: 9px;
+    min-width: max-content;
+    margin: 0 auto;
 }
 
 .booking-row-number {
@@ -158,6 +180,20 @@
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
+
+    .booking-seat.seat-comfort {
+        border-color: #9a7fd1;
+        background: #362a55;
+    }
+
+    /* VIP крупнее остальных мест и выделяется золотой рамкой. */
+    .booking-seat.seat-vip {
+        width: 50px;
+        height: 44px;
+        border-color: #d9a441;
+        background: #40311c;
+        border-radius: 11px 11px 6px 6px;
+    }
 
     .booking-seat:hover:not(:disabled) {
         border-color: #aaa3ff;
@@ -590,3 +626,42 @@
         width: 150px;
     }
 }
+
+/* Схема зала на узких экранах: места чуть меньше, зал прокручивается. */
+@media (max-width: 760px) {
+    .booking-hall {
+        padding: 14px 8px;
+        gap: 8px;
+    }
+
+    .booking-row {
+        gap: 6px;
+    }
+
+    .booking-row-number {
+        width: 16px;
+        font-size: 12px;
+    }
+
+    .booking-seat {
+        width: 36px;
+        height: 32px;
+        font-size: 12px;
+    }
+
+    .booking-seat.seat-vip {
+        width: 40px;
+        height: 36px;
+    }
+}
+.booking-seat.held, .booking-seat-demo.held {
+    background: repeating-linear-gradient(45deg, #674518, #674518 5px, #8b6326 5px, #8b6326 10px);
+    border-color: #e9b65c;
+    color: #fff3d4;
+    cursor: not-allowed;
+}
+.booking-seat.seat-comfort { border-radius: 14px 14px 7px 7px; border-bottom-width: 4px; }
+.booking-seat.seat-vip { min-width: 54px; border-bottom-width: 5px; }
+.booking-seat.taken { color: #b6adbf; text-decoration: line-through; }
+.booking-hold-timer { text-align: center; color: #e9b65c; font-variant-numeric: tabular-nums; }
+.booking-seat:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }

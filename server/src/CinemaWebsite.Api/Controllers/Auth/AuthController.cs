@@ -46,6 +46,7 @@ public class AuthController : ControllerBase
             });
         }
         catch (InvalidOperationException exception)
+            when (exception.Source is null || exception.Source.StartsWith("CinemaWebsite.", StringComparison.Ordinal))
         {
             return Conflict(new { message = exception.Message });
         }
@@ -77,6 +78,7 @@ public class AuthController : ControllerBase
             });
         }
         catch (InvalidOperationException exception)
+            when (exception.Source is null || exception.Source.StartsWith("CinemaWebsite.", StringComparison.Ordinal))
         {
             return Unauthorized(new { message = exception.Message });
         }

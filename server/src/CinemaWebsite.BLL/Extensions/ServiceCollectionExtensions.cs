@@ -56,6 +56,9 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMoviesService, MoviesService>();
+        services.AddScoped<CinemaWebsite.BLL.Services.Reviews.ReviewsService>();
+        services.AddScoped<CinemaWebsite.BLL.Services.Statistics.StatisticsService>();
+        services.AddScoped<CinemaWebsite.BLL.Services.Documents.DocumentsService>();
         services.AddScoped<IAvatarService, AvatarService>();
 
         services.AddScoped<

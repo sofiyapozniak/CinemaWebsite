@@ -10,6 +10,9 @@ public class MovieConfiguration : IEntityTypeConfiguration<Movie>
     public void Configure(EntityTypeBuilder<Movie> builder)
     {
         builder.ToTable("movies");
+        builder.Ignore(x => x.MediaPosterUrl);
+        builder.Ignore(x => x.MediaTrailerUrl);
+        builder.Navigation(x => x.Documents).AutoInclude();
 
         builder.HasKey(x => x.Id);
 
