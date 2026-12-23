@@ -36,6 +36,16 @@ public class MoviesController : ControllerBase
     }
 
     [Authorize(Roles = "admin")]
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken) =>
+        (await _moviesService.DeleteAsync(id, cancellationToken)) switch
+        {
+            MovieDeletionResult.Deleted => NoContent(),
+            MovieDeletionResult.NotFound => NotFound(new { message = "Фильм не найден." }),
+            _ => Conflict(new { message = "У фильма есть связанные сеансы, отзывы, файлы или жанры. Фильм сохранён." })
+        };
+
+    [Authorize(Roles = "admin")]
     [HttpPost]
     [RequestSizeLimit(550_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 550_000_000)]

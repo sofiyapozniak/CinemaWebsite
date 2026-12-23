@@ -22,6 +22,8 @@ services:
     image: quay.io/minio/aistor/minio:${MINIO_IMAGE_TAG:-RELEASE.2026-09-19T17-05-25Z}
     profiles: [media]
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:9001:9001"
     entrypoint: [/bin/sh, /config/start.sh]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}

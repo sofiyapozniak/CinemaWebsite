@@ -48,6 +48,25 @@ public class MoviesService : IMoviesService
         return response;
     }
 
+    public async Task<MovieDeletionResult> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var movie = await _db.Movies.FromSqlInterpolated($"SELECT * FROM movies WHERE id = {id} FOR UPDATE")
+            .IgnoreAutoIncludes().FirstOrDefaultAsync(cancellationToken);
+        if (movie is null) return MovieDeletionResult.NotFound;
+
+        if (await _db.Sessions.AnyAsync(x => x.MovieId == id, cancellationToken)
+            || await _db.Reviews.AnyAsync(x => x.MovieId == id, cancellationToken)
+            || await _db.Documents.AnyAsync(x => x.MovieId == id, cancellationToken)
+            || await _db.MovieGenres.AnyAsync(x => x.MovieId == id, cancellationToken))
+            return MovieDeletionResult.HasDependencies;
+
+        _db.Movies.Remove(movie);
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return MovieDeletionResult.Deleted;
+    }
+
     public async Task<IReadOnlyList<MovieResponse>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
@@ -69,6 +88,7 @@ public class MoviesService : IMoviesService
 
         var movie = _mapper.Map<Movie>(request);
 
+        movie.TrailerUrl = YoutubeTrailer.Canonical(request.YoutubeUrl);
         movie.PosterUrl = string.Empty;
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var uploaded = new List<Document>();
@@ -103,6 +123,16 @@ public class MoviesService : IMoviesService
         {
             return null;
         }
+
+        if (YoutubeTrailer.Canonical(request.YoutubeUrl) is { } link)
+        {
+            if (!string.IsNullOrWhiteSpace(movie.TrailerUrl) && YoutubeTrailer.Id(movie.TrailerUrl) == null)
+                throw new ValidationException(new[] { new FluentValidation.Results.ValidationFailure(
+                    nameof(request.YoutubeUrl), "У фильма есть файловый трейлер по старой ссылке. Сначала перенесите его в медиатеку.") });
+            movie.TrailerUrl = link;
+        }
+        else if (request.RemoveYoutubeTrailer && YoutubeTrailer.Id(movie.TrailerUrl) != null)
+            movie.TrailerUrl = null;
 
         _mapper.Map(request, movie);
 

@@ -1,5 +1,5 @@
 import { matchesMovieSearch } from './utils/movieSearch'
-import { validateMovieForm, appendMovieFiles } from './utils/movieForm'
+import { validateMovieForm, appendMovieFiles, imageAccept, imageHint, videoAccept, videoHint } from './utils/movieForm'
 import { getClientErrorMessage } from './utils/apiErrors'
 import { getApiFieldErrors } from './utils/apiErrors'
 import { readPurchaseReturn, savePurchaseReturn, clearPurchaseReturn } from './utils/purchaseReturn'
@@ -17,6 +17,11 @@ import MoviePage from './components/MoviePage'
 import BookingModal from './components/BookingModal'
 import TicketVerificationPage from './components/TicketVerificationPage'
 import { UNAUTHORIZED_EVENT, getApiErrorMessage } from './api'
+import auditorium from './assets/cinema-auditorium.jpg'
+import lobby from './assets/cinema-lobby.jpg'
+import screen from './assets/cinema-screen.jpg'
+import cinemaBar from './assets/cinema-bar.jpg'
+import cinemaRows from './assets/cinema-rows.jpg'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
@@ -24,22 +29,22 @@ const AUTH_API_URL = `${API_BASE_URL}/api/Auth`
 
 const banners = [
     {
-        title: 'Кино начинается здесь',
+        title: 'Вечер на большом экране.',
         description:
-            'Открывайте новые истории, выбирайте любимые фильмы и наслаждайтесь просмотром на большом экране.',
-        label: 'Добро пожаловать в CinemaWebsite',
+            'От первого кадра до титров. Найдите фильм на сегодня или запланируйте следующий поход в кино.',
+        image: auditorium,
     },
     {
         title: 'Время для премьеры',
         description:
-            'Самые интересные кинематографические истории ждут вас. Выбирайте фильм для следующего вечера.',
-        label: 'Новые впечатления каждый день',
+            'Знакомьтесь с новинками, смотрите трейлеры и выбирайте удобный сеанс.',
+        image: screen,
     },
     {
         title: 'Ваш вечер. Ваше кино.',
         description:
-            'Собирайте близких, выбирайте фильм и проводите время за любимым занятием.',
-        label: 'CinemaWebsite',
+            'Соберите друзей, найдите подходящие места в зале и оформите билеты онлайн.',
+        image: lobby,
     },
 ]
 
@@ -54,9 +59,11 @@ const emptyMovie = {
     ageRating: '0+',
     actors: '',
     posterUrl: '',
+    youtubeUrl: '',
     trailerUrl: '',
     posterFile: null,
     trailerFile: null,
+    stillFile: null,
     rentalStart: '',
     rentalEnd: '',
 }
@@ -101,6 +108,7 @@ function mapMovieToForm(movie) {
         ageRating: movie.ageRating ?? '0+',
         actors: movie.actors ?? '',
         posterUrl: movie.posterUrl ?? '',
+        youtubeUrl: movie.youtubeTrailerId ? 'https://youtu.be/' + movie.youtubeTrailerId : '',
         trailerUrl: movie.trailerUrl ?? '',
         posterFile: null,
         trailerFile: null,
@@ -141,6 +149,7 @@ function App() {
     const sendingMovie = useRef(false)
     const [adminError, setAdminError] = useState('')
     const [adminMessage, setAdminMessage] = useState('')
+    const [adminMovieQuery, setAdminMovieQuery] = useState('')
 
     const [pendingTarget, setPendingTarget] = useState(null)
     const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false)
@@ -163,6 +172,7 @@ function App() {
     const isAdmin = currentUser?.role === 'admin'
     const editingMovie = formTarget?.type === 'edit' ? formTarget.movie : null
     const showCreateForm = formTarget?.type === 'create'
+    const adminMovies = movies.filter(movie => movie.id === editingMovie?.id || matchesMovieSearch(movie, adminMovieQuery))
 
     const isDirty =
         formTarget !== null &&
@@ -170,17 +180,21 @@ function App() {
             ...movieForm,
             posterFile: movieForm.posterFile?.name ?? '',
             trailerFile: movieForm.trailerFile?.name ?? '',
+            stillFile: movieForm.stillFile?.name ?? '',
         }) !==
         JSON.stringify({
             ...initialMovieForm,
             posterFile: initialMovieForm.posterFile?.name ?? '',
             trailerFile: initialMovieForm.trailerFile?.name ?? '',
+            stillFile: initialMovieForm.stillFile?.name ?? '',
         })
 
-    async function loadMovies() {
+    async function loadMovies({ background = false } = {}) {
         try {
-            setLoading(true)
-            setError('')
+            if (!background) {
+                setLoading(true)
+                setError('')
+            }
 
             const response = await fetch(MOVIES_API_URL)
 
@@ -193,12 +207,12 @@ function App() {
             return true
         } catch (err) {
             console.error('Ошибка загрузки фильмов:', err)
-            setError(
+            if (!background) setError(
                 'Не удалось загрузить каталог. Проверьте подключение и повторите попытку.',
             )
             return false
         } finally {
-            setLoading(false)
+            if (!background) setLoading(false)
         }
     }
 
@@ -316,7 +330,7 @@ function App() {
         return target.type
     }
 
-    function openTarget(target) {
+    function openTarget(target, keepMessage = false) {
         setMovieFieldErrors({})
         if (target?.type === 'create') {
             setFormTarget(target)
@@ -335,7 +349,7 @@ function App() {
         }
 
         setAdminError('')
-        setAdminMessage('')
+        if (!keepMessage) setAdminMessage('')
         setPendingTarget(null)
         setUnsavedDialogOpen(false)
     }
@@ -414,6 +428,8 @@ function App() {
         formData.append('rentalStart', movieForm.rentalStart)
         formData.append('rentalEnd', movieForm.rentalEnd)
 
+        if (movieForm.youtubeUrl.trim()) formData.append('youtubeUrl', movieForm.youtubeUrl.trim())
+        else if (isEditing && initialMovieForm.youtubeUrl) formData.append('removeYoutubeTrailer', 'true')
         appendMovieFiles(formData, movieForm)
 
         if (sendingMovie.current) return false
@@ -493,7 +509,31 @@ function App() {
         const saved = await saveCurrentMovie()
 
         if (saved) {
-            openTarget(null)
+            openTarget(null, true)
+        }
+    }
+
+    async function deleteMovie(movie) {
+        if (sendingMovie.current || formTarget) return
+        if (!window.confirm(`Удалить фильм «${movie.title}»? Фильмы со связанными данными удалить нельзя.`)) return
+
+        sendingMovie.current = true
+        setSavingMovie(true)
+        setAdminError('')
+        setAdminMessage('')
+        try {
+            const response = await fetch(`${MOVIES_API_URL}/${movie.id}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}` },
+            })
+            if (!response.ok) throw new Error(getApiErrorMessage(await response.json().catch(() => null), response.status))
+            const refreshed = await loadMovies()
+            setAdminMessage(refreshed ? 'Фильм удалён.' : 'Фильм удалён. Обновите список.')
+        } catch (error) {
+            setAdminError(getClientErrorMessage(error, 'Не удалось удалить фильм.'))
+        } finally {
+            sendingMovie.current = false
+            setSavingMovie(false)
         }
     }
 
@@ -640,7 +680,7 @@ function App() {
                 <a
                     className="logo"
                     href="/" aria-label="CinemaWebsite — главная" onClick={event => homeLink(event, '')}>
-                    cin<span>ema</span>
+                    <span className="brand-mark" aria-hidden="true">▶</span>Cinema<span className="brand-period">.</span>
                 </a>
                 <nav className="navigation" aria-label="Основное меню">
                     <a href="/#afisha" onClick={event => homeLink(event, 'afisha')}>Афиша</a>
@@ -778,16 +818,14 @@ function App() {
                                         ? 'Управление сеансами'
                                         : adminSection === 'statistics' ? 'Статистика кинотеатра' : 'Управление пользователями'}
                             </h1>
-                            <p>
-                                {adminSection === 'movies'
-                                    ? 'Добавляйте новые фильмы и редактируйте информацию о них.'
-                                    : adminSection === 'sessions'
+                            {adminSection !== 'movies' && <p>
+                                {adminSection === 'sessions'
                                         ? 'Создавайте расписание, изменяйте и отменяйте сеансы.'
                                         : adminSection === 'statistics' ? 'Продажи, отзывы и оценки зрителей.' : 'Просматривайте пользователей и управляйте доступом к аккаунтам.'}
-                            </p>
+                            </p>}
                         </div>
 
-                        {adminSection === 'movies' && (
+                        {adminSection === 'movies' && !showCreateForm && (
                             <button
                                 className="admin-primary-button"
                                 type="button"
@@ -864,7 +902,8 @@ function App() {
                             <section className="admin-movies-section">
                                 <div className="admin-list-heading">
                                     <h2>Фильмы в каталоге</h2>
-                                    <span>{movies.length} шт.</span>
+                                    <input type="search" aria-label="Поиск фильма по названию" placeholder="Поиск по названию"
+                                        value={adminMovieQuery} onChange={event => setAdminMovieQuery(event.target.value)} />
                                 </div>
 
                                 {loading ? (
@@ -873,9 +912,11 @@ function App() {
                                     <p className="admin-error">{error}</p>
                                 ) : movies.length === 0 ? (
                                     <p className="empty-message">Фильмов пока нет.</p>
+                                ) : adminMovies.length === 0 ? (
+                                    <p className="empty-message">По этому запросу ничего не найдено.</p>
                                 ) : (
                                     <div className="admin-movie-list">
-                                        {movies.map((movie) => {
+                                        {adminMovies.map((movie) => {
                                             const isThisMovieEditing =
                                                 editingMovie?.id === movie.id
 
@@ -904,16 +945,18 @@ function App() {
                                                             </p>
                                                         </div>
 
+                                                        {!isThisMovieEditing && <div className="admin-movie-actions">
                                                         <button
                                                             className="admin-edit-button"
                                                             type="button"
                                                             onClick={() => openEditMovie(movie)}
                                                             disabled={savingMovie}
                                                         >
-                                                            {isThisMovieEditing
-                                                                ? 'Редактируется'
-                                                                : 'Редактировать'}
+                                                            Редактировать
                                                         </button>
+                                                        <button className="admin-danger-button" type="button" disabled={savingMovie || !!formTarget}
+                                                            aria-label={`Удалить фильм «${movie.title}»`} onClick={() => deleteMovie(movie)}>Удалить</button>
+                                                        </div>}
                                                     </article>
 
                                                     {isThisMovieEditing && (
@@ -926,12 +969,12 @@ function App() {
 
                                                             <MovieForm
                                                                 movieForm={movieForm}
-                                        fieldErrors={movieFieldErrors}
+                                                                fieldErrors={movieFieldErrors}
                                                                 updateMovieField={updateMovieField}
                                                                 handleMovieSubmit={handleMovieSubmit}
                                                                 savingMovie={savingMovie}
                                                                 movieId={movie.id}
-                                                                onMediaChanged={loadMovies}
+                                                                onMediaChanged={() => loadMovies({ background: true })}
                                                                 isEditing
                                                                 onCancel={() => requestTarget(null)}
                                                             />
@@ -960,11 +1003,13 @@ function App() {
                 <main>
                     <section className="hero">
                         <div
-                            className={`hero-background hero-background-${bannerIndex}`}
+                            className="hero-background"
+                            aria-hidden="true"
+                            key={currentBanner.image}
+                            style={{ '--hero-image': `url("${currentBanner.image}")` }}
                         />
 
                         <div className="hero-content">
-                            <span className="eyebrow">{currentBanner.label}</span>
                             <h1>{currentBanner.title}</h1>
                             <p>{currentBanner.description}</p>
                             <a href="#afisha" className="hero-button">
@@ -972,43 +1017,40 @@ function App() {
                             </a>
                         </div>
 
-                        <button
-                            className="banner-arrow banner-arrow-left"
-                            onClick={() => changeBanner(-1)}
-                            aria-label="Предыдущий баннер"
-                        >
-                            ‹
-                        </button>
+                        <div className="banner-controls" role="group" aria-label="Баннеры">
+                            <button
+                                className="banner-arrow banner-arrow-left"
+                                onClick={() => changeBanner(-1)}
+                                aria-label="Предыдущий баннер"
+                            >
+                                ‹
+                            </button>
 
-                        <button
-                            className="banner-arrow banner-arrow-right"
-                            onClick={() => changeBanner(1)}
-                            aria-label="Следующий баннер"
-                        >
-                            ›
-                        </button>
+                            <button
+                                className="banner-arrow banner-arrow-right"
+                                onClick={() => changeBanner(1)}
+                                aria-label="Следующий баннер"
+                            >
+                                ›
+                            </button>
 
-                        <div className="banner-dots">
-                            {banners.map((banner, index) => (
-                                <button
-                                    key={banner.title}
-                                    className={index === bannerIndex ? 'active' : ''}
-                                    onClick={() => setBannerIndex(index)}
-                                    aria-label={`Баннер ${index + 1}`}
-                                />
-                            ))}
+                            <div className="banner-dots">
+                                {banners.map((banner, index) => (
+                                    <button
+                                        key={banner.title}
+                                        className={index === bannerIndex ? 'active' : ''}
+                                        onClick={() => setBannerIndex(index)}
+                                        aria-label={`Баннер ${index + 1}`}
+                                        aria-current={index === bannerIndex ? 'true' : undefined}
+                                    />
+                                ))}
+                            </div>
                         </div>
                     </section>
 
                     <section className="movies-section" id="afisha">
                         <div className="section-heading">
-                            <div>
-                                <span className="eyebrow">Выбирайте и смотрите</span>
-                                <h2>Афиша</h2>
-                            </div>
-                            <a href="#afisha" className="all-link">
-                                Вся афиша <span>→</span>
-                            </a>
+                            <h2>Афиша</h2>
                         </div>
 
                         <div className="movie-toolbar">
@@ -1054,7 +1096,8 @@ function App() {
                                                 <img
                                                     className="poster-image"
                                                     src={getMediaUrl(movie.posterUrl)}
-                                                    alt={movie.title}
+                                                        alt=""
+                                                        loading="lazy"
                                                 />
                                             )}
                                        
@@ -1077,15 +1120,13 @@ function App() {
 
                                         <div className="movie-info">
                                             <h3>{movie.title}</h3>
-                                            <p className="movie-genres">
-                                                {movie.country || 'Страна не указана'}
-                                            </p>
                                             <div className="movie-meta">
                                                 <span>
                                                     ◷ {formatDuration(movie.durationMin)}
                                                 </span>
                                                 <span>{movie.releaseYear}</span>
                                             </div>
+                                            <span className="movie-card-arrow" aria-hidden="true">↗</span>
                                         </div>
                                     </article>
                                 ))
@@ -1096,21 +1137,22 @@ function App() {
                     </section>
 
                     <section className="about-section" id="about">
-                        <div>
-                            <span className="eyebrow">CinemaWebsite</span>
-                            <h2>Больше, чем просто кино</h2>
+                        <div className="about-visual" aria-hidden="true">
+                            <img src={cinemaRows} alt="" loading="lazy" />
+                            <img src={cinemaBar} alt="" loading="lazy" />
                         </div>
-                        <p>
-                            Выбирайте фильмы, знакомьтесь с расписанием сеансов
-                            и планируйте свой следующий поход в кино.
-                        </p>
+                        <div className="about-copy">
+                            <h2>Спланируйте свой киновечер</h2>
+                            <p>Откройте фильм в афише, чтобы посмотреть трейлер и расписание. Выберите время и места на схеме зала. Купленные билеты будут доступны в личном кабинете.</p>
+                            <a className="all-link" href="#afisha">Выбрать фильм <span aria-hidden="true">↗</span></a>
+                        </div>
                     </section>
                 </main>
             )}
 
             <footer className="footer">
                 <a className="logo" href="/" onClick={event => homeLink(event, '')}>
-                    cin<span>ema</span>
+                    <span className="brand-mark" aria-hidden="true">▶</span>Cinema<span className="brand-period">.</span>
                 </a>
                 <p>© 2026 CinemaWebsite</p>
             </footer>
@@ -1205,6 +1247,8 @@ export function MovieForm({
 }) {
     return (
         <form className="movie-admin-form" onSubmit={handleMovieSubmit} noValidate>
+            <fieldset className="admin-wide-field movie-form-group">
+                <legend>Сведения о фильме</legend>
             <label>
                 Название фильма *
                 <input
@@ -1215,7 +1259,7 @@ export function MovieForm({
                     required
                 />
             {fieldErrors.title && <span className="profile-error" role="alert">{fieldErrors.title}</span>}
-</label>
+            </label>
 
             <label>
                 Оригинальное название
@@ -1226,7 +1270,7 @@ export function MovieForm({
                     maxLength={255}
                 />
             {fieldErrors.originaltitle && <span className="profile-error" role="alert">{fieldErrors.originaltitle}</span>}
-</label>
+            </label>
 
             <label className="admin-wide-field">
                 Описание
@@ -1237,7 +1281,7 @@ export function MovieForm({
                     rows={4}
                 />
             {fieldErrors.description && <span className="profile-error" role="alert">{fieldErrors.description}</span>}
-</label>
+            </label>
 
             <label>
                 Длительность (минуты) *
@@ -1250,7 +1294,7 @@ export function MovieForm({
                     required
                 />
             {fieldErrors.durationmin && <span className="profile-error" role="alert">{fieldErrors.durationmin}</span>}
-</label>
+            </label>
 
             <label>
                 Год выпуска
@@ -1263,7 +1307,7 @@ export function MovieForm({
                     onChange={updateMovieField}
                 />
             {fieldErrors.releaseyear && <span className="profile-error" role="alert">{fieldErrors.releaseyear}</span>}
-</label>
+            </label>
 
             <label>
                 Страна
@@ -1274,7 +1318,7 @@ export function MovieForm({
                     maxLength={100}
                 />
             {fieldErrors.country && <span className="profile-error" role="alert">{fieldErrors.country}</span>}
-</label>
+            </label>
 
             <label>
                 Режиссёр
@@ -1285,7 +1329,7 @@ export function MovieForm({
                     maxLength={150}
                 />
             {fieldErrors.director && <span className="profile-error" role="alert">{fieldErrors.director}</span>}
-</label>
+            </label>
 
             <label>
                 Возрастной рейтинг *
@@ -1295,6 +1339,8 @@ export function MovieForm({
                     onChange={updateMovieField}
                     required
                 >
+                    {movieForm.ageRating && !['0+', '6+', '12+', '16+', '18+'].includes(movieForm.ageRating) &&
+                        <option value={movieForm.ageRating}>{movieForm.ageRating}</option>}
                     <option value="0+">0+</option>
                     <option value="6+">6+</option>
                     <option value="12+">12+</option>
@@ -1302,7 +1348,7 @@ export function MovieForm({
                     <option value="18+">18+</option>
                 </select>
             {fieldErrors.agerating && <span className="profile-error" role="alert">{fieldErrors.agerating}</span>}
-</label>
+            </label>
 
             <label className="admin-wide-field">
                 Актёры
@@ -1313,58 +1359,11 @@ export function MovieForm({
                     rows={3}
                 />
             {fieldErrors.actors && <span className="profile-error" role="alert">{fieldErrors.actors}</span>}
-</label>
+            </label>
 
-            <fieldset className="film-media admin-wide-field">
-                <legend>Медиафайлы фильма</legend>
-                <MovieDocuments key={movieId || 'new'} movieId={movieId} editable onChanged={onMediaChanged}
-                    renderMedia={documents => {
-                        const primary = type => documents.find(doc => doc.documentType === type && doc.isPrimary)
-                        const mediaUrl = type => {
-                            const url = movieForm[type + 'Url']
-                            return getMediaUrl(primary(type)?.url || (url?.startsWith('/api/documents/') && movieId ? '' : url))
-                        }
-                        const mediaName = type => primary(type)?.originalFileName || movieForm[type + 'Url']?.split('/').pop()
-                        return <>
-            <label className="admin-wide-field">
-                Постер фильма {isEditing ? '(замена необязательна)' : '*'}
-                <input
-                    name="posterFile"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    onChange={updateMovieField}
-                    required={!isEditing}
-                />
-
-                <MediaPreview kind="poster" file={movieForm.posterFile} url={mediaUrl('poster')} name={mediaName('poster')} />
-                {isEditing && movieForm.posterUrl && (
-                    <span>
-                        Текущий постер сохранится, если не выбрать новый.
-                    </span>
-                )}
-            {fieldErrors.poster && <span className="profile-error" role="alert">{fieldErrors.poster}</span>}
-</label>
-
-            <label className="admin-wide-field">
-                Трейлер фильма
-                <input
-                    name="trailerFile"
-                    type="file"
-                    accept=".mp4,.webm,video/mp4,video/webm"
-                    onChange={updateMovieField}
-                />
-                <MediaPreview kind="trailer" file={movieForm.trailerFile} url={mediaUrl('trailer')} name={mediaName('trailer')} />
-            {fieldErrors.trailer && <span className="profile-error" role="alert">{fieldErrors.trailer}</span>}
-</label>
-
-                        </>
-                    }}
-                />
-                {!movieId && <label>Кадры из фильма<input type="file" name="stillFile" accept="image/png,image/jpeg,image/webp" onChange={updateMovieField} />
-                    <MediaPreview kind="still" file={movieForm.stillFile} />
-                </label>}
             </fieldset>
-
+            <fieldset className="admin-wide-field movie-form-group">
+                <legend>Прокат</legend>
             <label>
                 Начало проката *
                 <input
@@ -1375,7 +1374,7 @@ export function MovieForm({
                     required
                 />
             {fieldErrors.rentalstart && <span className="profile-error" role="alert">{fieldErrors.rentalstart}</span>}
-</label>
+            </label>
 
             <label>
                 Конец проката *
@@ -1387,7 +1386,61 @@ export function MovieForm({
                     required
                 />
             {fieldErrors.rentalend && <span className="profile-error" role="alert">{fieldErrors.rentalend}</span>}
-</label>
+            </label>
+            </fieldset>
+
+            <fieldset className="film-media admin-wide-field">
+                <legend>Медиафайлы фильма</legend>
+                <label>Ссылка на трейлер YouTube
+                    <input type="url" name="youtubeUrl" value={movieForm.youtubeUrl} onChange={updateMovieField} placeholder="https://youtu.be/…" />
+                    {fieldErrors.youtubeurl && <span className="profile-error" role="alert">{fieldErrors.youtubeurl}</span>}
+                </label>
+                <MovieDocuments key={movieId || 'new'} movieId={movieId} editable onChanged={onMediaChanged}
+                    renderMedia={documents => {
+                        const primary = type => documents.find(doc => doc.documentType === type && doc.isPrimary)
+                        const mediaUrl = type => {
+                            const url = movieForm[type + 'Url']
+                            return getMediaUrl(primary(type)?.url || (url?.startsWith('/api/documents/') && movieId ? '' : url))
+                        }
+                        const mediaName = type => primary(type)?.originalFileName || movieForm[type + 'Url']?.split('/').pop()
+                        return <>
+            <label className="admin-wide-field">
+                {isEditing ? 'Заменить постер' : 'Постер фильма *'}
+                <input
+                    name="posterFile"
+                    type="file"
+                    accept={imageAccept}
+                    onChange={updateMovieField}
+                    required={!isEditing}
+                />
+
+                <MediaPreview kind="poster" file={movieForm.posterFile} url={mediaUrl('poster')} name={mediaName('poster')} />
+                <small className="admin-media-hint">{imageHint} · лучше вертикальный постер 2:3</small>
+            {fieldErrors.poster && <span className="profile-error" role="alert">{fieldErrors.poster}</span>}
+            </label>
+
+            <label className="admin-wide-field">
+                Видео трейлера
+                <input
+                    name="trailerFile"
+                    type="file"
+                    accept={videoAccept}
+                    onChange={updateMovieField}
+                />
+                <MediaPreview kind="trailer" file={movieForm.trailerFile} url={mediaUrl('trailer')} name={mediaName('trailer')} />
+                <small className="admin-media-hint">{videoHint}</small>
+            {fieldErrors.trailer && <span className="profile-error" role="alert">{fieldErrors.trailer}</span>}
+            </label>
+
+                        </>
+                    }}
+                />
+                {!movieId && <label>Первый кадр для галереи<input type="file" name="stillFile" accept={imageAccept} onChange={updateMovieField} />
+                    <small className="admin-media-hint">{imageHint} · лучше горизонтальный кадр 16:9</small>
+                    {fieldErrors.still && <span className="profile-error" role="alert">{fieldErrors.still}</span>}
+                    <MediaPreview kind="still" file={movieForm.stillFile} />
+                </label>}
+            </fieldset>
 
             <div className="admin-form-actions admin-wide-field">
                 <button

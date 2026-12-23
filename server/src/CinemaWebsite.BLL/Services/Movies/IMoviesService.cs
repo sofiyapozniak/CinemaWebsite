@@ -5,6 +5,7 @@ namespace CinemaWebsite.BLL.Services.Movies;
 
 public interface IMoviesService
 {
+    Task<MovieDeletionResult> DeleteAsync(long id, CancellationToken cancellationToken = default);
     Task<MovieResponse?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MovieResponse>> GetAllAsync(
         CancellationToken cancellationToken = default);

@@ -71,6 +71,10 @@ public class MovieCreateRequestValidator
             .Must(file => file == null || file.Length <= 10 * 1024 * 1024)
             .WithMessage("Размер постера не должен превышать 10 МБ.");
 
+        RuleFor(x => x.YoutubeUrl)
+            .Must(url => string.IsNullOrWhiteSpace(url) || YoutubeTrailer.Id(url) != null)
+            .WithMessage("Укажите ссылку https://youtu.be/… или https://www.youtube.com/watch?v=… с корректным идентификатором видео.");
+
         RuleFor(x => x.Trailer)
             .Must(file => file == null || file.Length > 0)
             .WithMessage("Файл трейлера не должен быть пустым.")

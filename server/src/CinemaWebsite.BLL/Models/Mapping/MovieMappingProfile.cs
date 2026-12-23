@@ -12,7 +12,8 @@ public class MovieMappingProfile : Profile
         CreateMap<Movie, MovieResponse>()
             .ForMember(x => x.Genres, o => o.Ignore())
             .ForMember(x => x.PosterUrl, o => o.MapFrom(x => x.MediaPosterUrl))
-            .ForMember(x => x.TrailerUrl, o => o.MapFrom(x => x.MediaTrailerUrl));
+            .ForMember(x => x.YoutubeTrailerId, o => o.MapFrom(x => YoutubeTrailer.Id(x.TrailerUrl)))
+            .ForMember(x => x.TrailerUrl, o => o.MapFrom(x => YoutubeTrailer.Id(x.MediaTrailerUrl) == null ? x.MediaTrailerUrl : null));
 
         CreateMap<MovieCreateRequest, Movie>()
             .ForMember(destination => destination.Id,

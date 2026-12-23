@@ -1,3 +1,24 @@
+export const imageAccept = '.jpg,.jpeg,.png,.webp'
+export const imageHint = 'JPG, JPEG, PNG или WebP · до 10 МБ'
+export const videoAccept = '.mp4,.webm'
+export const videoHint = 'MP4 или WebM · до 500 МБ'
+
+const mediaTypes = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm',
+}
+
+export function validateMediaFile(file, kind) {
+    if (!file) return ''
+    const video = kind === 'trailer'
+    const mime = mediaTypes[file.name.split('.').pop()?.toLowerCase()]
+    if (!mime || mime !== file.type || mime.startsWith('video/') !== video)
+        return video ? 'Выберите видео в формате MP4 или WebM.' : 'Выберите изображение в формате JPG, JPEG, PNG или WebP.'
+    if (file.size === 0) return 'Файл пуст. Выберите другой файл.'
+    const limit = video ? 500 : 10
+    return file.size > limit * 1024 * 1024 ? `Размер файла не должен превышать ${limit} МБ.` : ''
+}
+
 export function validateMovieForm(movie, editing) {
     const errors = {}
     if (!movie.title?.trim()) errors.title = 'Введите название фильма.'
@@ -7,6 +28,10 @@ export function validateMovieForm(movie, editing) {
     if (!movie.rentalEnd) errors.rentalend = 'Укажите дату окончания проката.'
     else if (movie.rentalStart && movie.rentalEnd < movie.rentalStart) errors.rentalend = 'Дата окончания проката не может быть раньше даты начала проката.'
     if (!editing && !movie.posterFile) errors.poster = 'Выберите постер фильма.'
+    for (const kind of ['poster', 'still', 'trailer']) {
+        const error = validateMediaFile(movie[kind + 'File'], kind)
+        if (error) errors[kind] = error
+    }
     return errors
 }
 

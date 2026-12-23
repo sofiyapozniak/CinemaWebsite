@@ -27,6 +27,8 @@ public class MovieResponse
 
     public string PosterUrl { get; set; } = null!;
 
+    public string? YoutubeTrailerId { get; set; }
+
     public string? TrailerUrl { get; set; }
 
     public DateOnly RentalStart { get; set; }

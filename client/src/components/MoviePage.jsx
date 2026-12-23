@@ -189,6 +189,7 @@ function MoviePage({ movie: initialMovie, getMediaUrl, onClose, onSessions, onBu
             </button>
 
             <section className="movie-page-hero">
+                {movie.posterUrl && <img className="movie-page-backdrop" src={getMediaUrl(movie.posterUrl)} alt="" aria-hidden="true" />}
                 <div className="movie-page-poster">
                     {movie.posterUrl ? (
                         <img
@@ -203,7 +204,6 @@ function MoviePage({ movie: initialMovie, getMediaUrl, onClose, onSessions, onBu
                 </div>
 
                 <div className="movie-page-info">
-                    <span className="eyebrow">Информация о фильме</span>
                     <h1>{movie.title}</h1>
 
                     {movie.originalTitle &&
@@ -223,28 +223,27 @@ function MoviePage({ movie: initialMovie, getMediaUrl, onClose, onSessions, onBu
                     {movie.genres?.length > 0 && <p className="movie-genres">{movie.genres.join(' · ')}</p>}
                     <a className="booking-button movie-page-book" href={'/movies/' + movie.id + '/sessions'} onClick={event => { if (!event.ctrlKey && !event.metaKey) { event.preventDefault(); onSessions() } }}>Выбрать сеанс</a>
 
-                    {movie.description && (
-                        <p className="movie-page-description">
-                            {movie.description}
-                        </p>
-                    )}
-
-                    {movie.director && (
-                        <p className="movie-page-detail">
-                            <strong>Режиссёр:</strong> {movie.director}
-                        </p>
-                    )}
-
-                    {movie.actors && (
-                        <p className="movie-page-detail">
-                            <strong>В ролях:</strong> {movie.actors}
-                        </p>
-                    )}
-
                 </div>
             </section>
 
-            <MovieDocuments key={movie.id} movieId={movie.id} legacyTrailer={getMediaUrl(movie.trailerUrl)} />
+            {(movie.description || movie.director || movie.actors) && (
+                <section className="movie-page-story" aria-label="О фильме">
+                    {movie.description && (
+                        <div>
+                            <h2>О фильме</h2>
+                            <p className="movie-page-description">{movie.description}</p>
+                        </div>
+                    )}
+                    {(movie.director || movie.actors) && (
+                        <dl className="movie-page-credits">
+                            {movie.director && <div><dt>Режиссёр</dt><dd>{movie.director}</dd></div>}
+                            {movie.actors && <div><dt>В ролях</dt><dd>{movie.actors}</dd></div>}
+                        </dl>
+                    )}
+                </section>
+            )}
+
+            <MovieDocuments key={movie.id} movieId={movie.id} youtubeId={movie.youtubeTrailerId} legacyTrailer={getMediaUrl(movie.trailerUrl)} />
 
             <MovieReviews key={movie.id + ':' + (currentUser?.userId || 'guest')} movieId={movie.id} currentUser={currentUser} onRequireAuth={onRequireAuth} />
         </main>

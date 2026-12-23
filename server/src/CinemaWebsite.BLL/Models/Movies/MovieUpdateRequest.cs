@@ -25,6 +25,10 @@ public class MovieUpdateRequest
 
     public IFormFile? Poster { get; set; }
 
+    public string? YoutubeUrl { get; set; }
+
+    public bool RemoveYoutubeTrailer { get; set; }
+
     public IFormFile? Trailer { get; set; }
 
     public DateOnly RentalStart { get; set; }

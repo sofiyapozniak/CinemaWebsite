@@ -1,6 +1,7 @@
 import { getClientErrorMessage } from '../utils/apiErrors'
 import { getApiErrorMessage } from '../api'
 import { useEffect, useRef, useState } from 'react'
+import { imageAccept, imageHint, validateMediaFile } from '../utils/movieForm'
 
 const api = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 
@@ -20,9 +21,10 @@ export function MediaPreview({ kind, file, url, name }) {
     </span>
 }
 
-export default function MovieDocuments({ movieId, editable = false, onChanged, legacyTrailer, renderMedia }) {
+export default function MovieDocuments({ movieId, editable = false, onChanged, youtubeId, legacyTrailer, renderMedia }) {
     const [documents, setDocuments] = useState([])
     const [error, setError] = useState('')
+    const [message, setMessage] = useState('')
     const [busy, setBusy] = useState(false)
     const [selectedFile, setSelectedFile] = useState(null)
     const [expanded, setExpanded] = useState(null)
@@ -42,11 +44,12 @@ export default function MovieDocuments({ movieId, editable = false, onChanged, l
         return () => controller.abort()
     }, [movieId])
 
-    async function change(url, options) {
+    async function change(url, options, success) {
         if (changing.current) return
         changing.current = true
         setBusy(true)
         setError('')
+        setMessage('')
         try {
             const response = await fetch(url, {
                 ...options,
@@ -56,10 +59,15 @@ export default function MovieDocuments({ movieId, editable = false, onChanged, l
                 const body = await response.json().catch(() => ({}))
                 throw new Error(getApiErrorMessage(body, response.status))
             }
-            const refreshed = await fetch(`${api}/api/documents/movie/${movieId}`, { cache: 'no-store' })
-            if (!refreshed.ok) throw new Error('Изменение сохранено. Обновите список файлов.')
-            setDocuments(await refreshed.json())
-            await onChanged?.()
+            try {
+                const refreshed = await fetch(`${api}/api/documents/movie/${movieId}`, { cache: 'no-store' })
+                if (!refreshed.ok) throw new Error()
+                setDocuments(await refreshed.json())
+                const catalogRefreshed = await onChanged?.()
+                setMessage(catalogRefreshed === false ? success + ' Обновите страницу, чтобы увидеть изменения в каталоге.' : success)
+            } catch {
+                setMessage(success + ' Обновите страницу, чтобы увидеть изменения.')
+            }
             return true
         } catch (error) {
             setError(getClientErrorMessage(error, 'Не удалось обработать файл.'))
@@ -72,46 +80,77 @@ export default function MovieDocuments({ movieId, editable = false, onChanged, l
     async function upload() {
         const file = selectedFile
         if (!file) return
-        if (file.size > 10 * 1024 * 1024) { setError('Размер кадра не должен превышать 10 МБ.'); return }
         const body = new FormData()
         body.append('file', file)
         body.append('documentType', 'still')
-        if (await change(`${api}/api/documents/movie/${movieId}`, { method: 'POST', body })) setSelectedFile(null)
+        if (await change(`${api}/api/documents/movie/${movieId}`, { method: 'POST', body }, 'Кадр загружен.')) setSelectedFile(null)
+    }
+
+    function selectStill(event) {
+        const file = event.target.files[0]
+        event.target.value = ''
+        if (!file) return
+        const validationError = validateMediaFile(file, 'still')
+        setError(validationError)
+        setMessage('')
+        setSelectedFile(validationError ? null : file)
+    }
+
+    function removeDocument(document) {
+        if (window.confirm(`Удалить файл «${document.originalFileName}» из хранилища?`))
+            change(api + '/api/documents/' + document.id, { method: 'DELETE' }, 'Файл удалён.')
     }
 
     const visible = documents.filter(document => document.documentType === 'still')
     const trailers = documents.filter(doc => doc.documentType === 'trailer')
     const trailer = trailers.find(doc => doc.isPrimary) ?? trailers.at(-1)
     const source = trailer ? api + trailer.url : legacyTrailer
-    if (!editable && !source && !visible.length && !error) return null
+    const hasYoutube = typeof youtubeId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(youtubeId)
+    if (!editable && !hasYoutube && !source && !visible.length && !error) return null
     return (
         <section className="movie-documents">
             {renderMedia?.(documents)}
+            {!editable && hasYoutube && <section>
+                <h2>Трейлер на YouTube</h2>
+                <iframe title="Трейлер фильма на YouTube" loading="lazy"
+                    style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }}
+                    src={`https://www.youtube.com/embed/${youtubeId}`}
+                    referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
+                <p>Если встроенный плеер недоступен, <a href={`https://www.youtube.com/watch?v=${youtubeId}`} target="_blank" rel="noopener noreferrer">откройте трейлер на YouTube</a>.</p>
+            </section>}
             {!editable && source && <><h2>Трейлер</h2>
                 <video key={source} className="movie-page-trailer" src={source} controls playsInline preload="metadata"
                     onError={() => setError('Не удалось воспроизвести трейлер. Проверьте подключение и формат видео.')} />
             </>}
             {(movieId && editable || visible.length > 0) ? <h3>Кадры из фильма</h3> : null}
             {error && <p role="alert" className="admin-error">{error}</p>}
-            {editable && movieId && <label>Добавить кадр (до 10 МБ)
-                <input type="file" accept=".jpg,.jpeg,.png,.webp" disabled={busy} onChange={event => { setSelectedFile(event.target.files[0]); event.target.value = ''; setError('') }} />
+            {message && <p role="status" className="admin-success">{message}</p>}
+            {editable && movieId && <label>Кадр для галереи
+                <input type="file" accept={imageAccept} disabled={busy} onChange={selectStill} />
+                <small className="admin-media-hint">{imageHint} · лучше горизонтальный кадр 16:9</small>
             </label>}
-            {editable && selectedFile && <><MediaPreview kind="still" file={selectedFile} /><button type="button" disabled={busy} onClick={upload}>Загрузить кадр</button></>}
+            {editable && selectedFile && <div className="admin-media-selection"><MediaPreview kind="still" file={selectedFile} />
+                <div className="admin-movie-actions">
+                    <button className="admin-primary-button" type="button" disabled={busy} onClick={upload}>{busy ? 'Загрузка…' : 'Загрузить кадр'}</button>
+                    <button className="admin-secondary-button" type="button" disabled={busy} onClick={() => setSelectedFile(null)}>Сбросить выбор</button>
+                </div>
+            </div>}
+            {editable && movieId && !visible.length && <p className="admin-media-hint">Кадров пока нет.</p>}
             <div className="movie-stills">
                 {visible.map(document => <figure key={document.id}>
                     {document.documentType !== 'trailer' && <button type="button" className="still-open" onClick={() => setExpanded(document)}><img src={`${api}${document.url}`} alt={document.originalFileName} loading="lazy" onError={() => setError('Не удалось загрузить изображение фильма.')} /></button>}
                     {editable && <figcaption>{document.originalFileName}
-                        <button type="button" disabled={busy} onClick={() => {
-                            if (window.confirm('Удалить этот файл из хранилища?')) change(`${api}/api/documents/${document.id}`, { method: 'DELETE' })
-                        }}>Удалить</button>
+                        <button className="admin-danger-button" type="button" disabled={busy} onClick={() => removeDocument(document)}>Удалить кадр</button>
                     </figcaption>}
                 </figure>)}
             </div>
             {editable && documents.some(d => d.documentType !== 'still') && <details>
-                <summary>Загруженные постеры и трейлеры</summary>
-                {documents.filter(d => d.documentType !== 'still').map(d => <p key={d.id}>{d.originalFileName} <button type="button" disabled={busy} onClick={() => {
-                    if (window.confirm('Удалить ' + d.originalFileName + '?')) change(api + '/api/documents/' + d.id, { method: 'DELETE' })
-                }}>Удалить</button></p>)}
+                <summary>Файлы постеров и трейлеров</summary>
+                {documents.filter(d => d.documentType !== 'still').map(d => <p key={d.id} className="admin-media-file">
+                    <a href={api + d.url} target="_blank" rel="noopener noreferrer">{d.originalFileName}</a>
+                    {d.isPrimary && <small>Основной файл</small>}
+                    <button className="admin-danger-button" type="button" disabled={busy} onClick={() => removeDocument(d)}>Удалить файл</button>
+                </p>)}
             </details>}
             {expanded && <dialog className="still-dialog" ref={dialog} onClose={() => setExpanded(null)}>
                 <button type="button" onClick={() => dialog.current.close()}>Закрыть</button>

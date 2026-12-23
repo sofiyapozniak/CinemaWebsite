@@ -57,7 +57,8 @@ test('форма редактирования не требует постер �
     assert.ok(input)
     assert.doesNotMatch(input, /required/)
     assert.match(html, /Ошибка диапазона дат/)
-    assert.match(html, /Текущий постер сохранится/)
+    assert.match(html, /Заменить постер/)
+    assert.match(html, /JPG, JPEG, PNG или WebP · до 10 МБ/)
 })
 
 test('страница фильма и маршрут расписания отображают разные действия', () => {
@@ -78,4 +79,14 @@ test('предпросмотр показывает сохранённый по�
         assert.ok(html.includes('/api/documents/3/content'))
         assert.ok(html.includes('movie-file'))
     }
+})
+
+test('страница показывает защищённый YouTube-плеер рядом с файловым трейлером', () => {
+    const props = { movie: { id: 1, title: 'Кино', youtubeTrailerId: 'JOKfYCEn1j0', trailerUrl: '/media/1.mp4' }, getMediaUrl: value => value }
+    const html = renderToStaticMarkup(createElement(components.MoviePage, props))
+    assert.ok(html.includes('src="https://www.youtube.com/embed/JOKfYCEn1j0"'))
+    assert.ok(html.includes('https://www.youtube.com/watch?v=JOKfYCEn1j0'))
+    assert.match(html, /<video[^>]*1.mp4/)
+    const invalid = { ...props.movie, youtubeTrailerId: 'https://other.example' }
+    assert.doesNotMatch(renderToStaticMarkup(createElement(components.MoviePage, { ...props, movie: invalid })), /<iframe/)
 })

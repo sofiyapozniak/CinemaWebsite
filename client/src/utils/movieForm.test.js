@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateMovieForm, appendMovieFiles } from './movieForm.js'
+import { validateMovieForm, appendMovieFiles, validateMediaFile } from './movieForm.js'
 
 const movie = { title: 'Фильм', durationMin: 120, rentalStart: '2026-12-01', rentalEnd: '2026-12-30', posterUrl: '/api/documents/1/content' }
 test('редактирование без нового постера сохраняет прежний контракт файлов', () => {
@@ -22,4 +22,14 @@ test('неправильные даты редактирования дают о
     assert.deepEqual(Object.keys(errors), ['rentalend'])
     assert.match(errors.rentalend, /раньше даты начала проката/)
     assert.ok(validateMovieForm(movie, false).poster)
+})
+
+test('ограничения медиа учитывают назначение, формат и размер', () => {
+    const image = { name: 'frame.WEBP', type: 'image/webp', size: 10 * 1024 * 1024 }
+    assert.equal(validateMediaFile(image, 'poster'), '')
+    assert.match(validateMediaFile({ ...image, size: image.size + 1 }, 'still'), /10 МБ/)
+    assert.match(validateMediaFile({ ...image, size: 0 }, 'still'), /пуст/)
+    assert.match(validateMediaFile({ ...image, name: 'frame.jpg' }, 'still'), /JPG/)
+    assert.match(validateMediaFile(image, 'trailer'), /MP4/)
+    assert.match(validateMediaFile({ name: 'film.mp4', type: 'video/mp4', size: 500 * 1024 * 1024 + 1 }, 'trailer'), /500 МБ/)
 })
