@@ -42,6 +42,7 @@ public class QuestPdfTicketDocumentService : ITicketDocumentService
 
     private readonly ITicketQrCodeService _qrCodeService;
     private readonly IWebHostEnvironment _environment;
+    private readonly IServiceScopeFactory? _scopeFactory;
 
     static QuestPdfTicketDocumentService()
     {
@@ -52,10 +53,12 @@ public class QuestPdfTicketDocumentService : ITicketDocumentService
 
     public QuestPdfTicketDocumentService(
         ITicketQrCodeService qrCodeService,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        IServiceScopeFactory? scopeFactory = null)
     {
         _qrCodeService = qrCodeService;
         _environment = environment;
+        _scopeFactory = scopeFactory;
     }
 
     public byte[] CreatePdf(IReadOnlyList<TicketDocumentData> tickets)
@@ -298,6 +301,12 @@ public class QuestPdfTicketDocumentService : ITicketDocumentService
     // путь из базы не может вывести за пределы этой папки.
     private byte[]? LoadPoster(string? posterUrl)
     {
+        if (posterUrl?.StartsWith("/api/documents/", StringComparison.Ordinal) == true && _scopeFactory != null)
+        {
+            var parts = posterUrl.Split('/');
+            if (parts.Length != 5 || parts[4] != "content" || !long.TryParse(parts[3], out var id)) return null;
+            return LoadStoredPosterAsync(id).GetAwaiter().GetResult();
+        }
         if (string.IsNullOrWhiteSpace(posterUrl) ||
             !posterUrl.StartsWith(PostersUrlPrefix, StringComparison.Ordinal))
         {
@@ -342,6 +351,33 @@ public class QuestPdfTicketDocumentService : ITicketDocumentService
         {
             return null;
         }
+    }
+
+    private async Task<byte[]?> LoadStoredPosterAsync(long id)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var scope = _scopeFactory!.CreateAsyncScope();
+        var documents = scope.ServiceProvider.GetRequiredService<CinemaWebsite.BLL.Services.Documents.DocumentsService>();
+        var storage = scope.ServiceProvider.GetRequiredService<CinemaWebsite.DAL.Abstractions.IObjectStorage>();
+        try
+        {
+            var document = await documents.FindAsync(id, timeout.Token).ConfigureAwait(false);
+            if (document == null || document.DocumentType != "poster" || document.SizeBytes > 10 * 1024 * 1024) return null;
+            using var stored = await storage.GetAsync(document.BucketName, document.ObjectKey, null, null, timeout.Token).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int count;
+            while ((count = await stored.Content.ReadAsync(chunk, timeout.Token).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + count > 10 * 1024 * 1024) return null;
+                buffer.Write(chunk, 0, count);
+            }
+            var bytes = buffer.ToArray();
+            return IsSupportedImage(bytes) ? bytes : null;
+        }
+        catch (CinemaWebsite.DAL.Abstractions.StorageUnavailableException) { return null; }
+        catch (KeyNotFoundException) { return null; }
+        catch (OperationCanceledException) { return null; }
     }
 
     // Проверка сигнатуры файла: содержимое должно совпадать с расширением,

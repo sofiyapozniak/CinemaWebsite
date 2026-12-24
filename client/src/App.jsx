@@ -1,38 +1,27 @@
-﻿import { useEffect, useState } from 'react'
+import { matchesMovieSearch } from './utils/movieSearch'
+import { validateMovieForm, appendMovieFiles, imageAccept, imageHint, videoAccept, videoHint } from './utils/movieForm'
+import { getClientErrorMessage } from './utils/apiErrors'
+import { getApiFieldErrors } from './utils/apiErrors'
+import { readPurchaseReturn, savePurchaseReturn, clearPurchaseReturn } from './utils/purchaseReturn'
+import AdminStatistics from './components/AdminStatistics'
+import './components/FeaturePanels.css'
+import { MediaPreview } from './components/MovieDocuments'
+import MovieDocuments from './components/MovieDocuments'
+import { useEffect, useRef, useState } from 'react'
 import AuthModal from './AuthModal'
 import AdminUsers from './components/AdminUsers'
 import Profile from './components/Profile'
 import './App.css'
 import AdminSessions from './components/AdminSessions'
-import MovieDetailsModal from './components/MovieDetailsModal'
+import MoviePage from './components/MoviePage'
 import BookingModal from './components/BookingModal'
 import TicketVerificationPage from './components/TicketVerificationPage'
-import { UNAUTHORIZED_EVENT } from './api'
+import { UNAUTHORIZED_EVENT, getApiErrorMessage } from './api'
+import { AboutCinema, HomeBanner } from './components/HomeFeatures'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
 const AUTH_API_URL = `${API_BASE_URL}/api/Auth`
-
-const banners = [
-    {
-        title: 'Кино начинается здесь',
-        description:
-            'Открывайте новые истории, выбирайте любимые фильмы и наслаждайтесь просмотром на большом экране.',
-        label: 'Добро пожаловать в CinemaWebsite',
-    },
-    {
-        title: 'Время для премьеры',
-        description:
-            'Самые интересные кинематографические истории ждут вас. Выбирайте фильм для следующего вечера.',
-        label: 'Новые впечатления каждый день',
-    },
-    {
-        title: 'Ваш вечер. Ваше кино.',
-        description:
-            'Собирайте близких, выбирайте фильм и проводите время за любимым занятием.',
-        label: 'CinemaWebsite',
-    },
-]
 
 const emptyMovie = {
     title: '',
@@ -45,9 +34,11 @@ const emptyMovie = {
     ageRating: '0+',
     actors: '',
     posterUrl: '',
+    youtubeUrl: '',
     trailerUrl: '',
     posterFile: null,
     trailerFile: null,
+    stillFile: null,
     rentalStart: '',
     rentalEnd: '',
 }
@@ -78,15 +69,7 @@ function formatDuration(minutes) {
 
 // Сервер возвращает ошибки валидации либо массивом объектов { field, message },
 // либо словарём «поле: список сообщений».
-function getErrorMessages(errors) {
-    const items = Array.isArray(errors)
-        ? errors
-        : Object.values(errors ?? {}).flat()
 
-    return items
-        .map((item) => (typeof item === 'string' ? item : item?.message))
-        .filter(Boolean)
-}
 
 function mapMovieToForm(movie) {
     return {
@@ -100,6 +83,7 @@ function mapMovieToForm(movie) {
         ageRating: movie.ageRating ?? '0+',
         actors: movie.actors ?? '',
         posterUrl: movie.posterUrl ?? '',
+        youtubeUrl: movie.youtubeTrailerId ? 'https://youtu.be/' + movie.youtubeTrailerId : '',
         trailerUrl: movie.trailerUrl ?? '',
         posterFile: null,
         trailerFile: null,
@@ -108,14 +92,19 @@ function mapMovieToForm(movie) {
     }
 }
 
+function routeMovie() {
+    const match = window.location.pathname.match(/^\/movies\/(\d+)(\/sessions)?\/?$/)
+    return match ? { id: Number(match[1]), sessionsView: Boolean(match[2]) } : window.location.pathname.startsWith('/movies/') ? { id: 0 } : null
+}
+
 function App() {
     const [movies, setMovies] = useState([])
-    const [selectedMovie, setSelectedMovie] = useState(null)
+    // Фильм, открытый на отдельной странице (клик по афише).
+    const [selectedMovie, setSelectedMovie] = useState(routeMovie)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
 
     const [activeTab, setActiveTab] = useState('all')
-    const [bannerIndex, setBannerIndex] = useState(0)
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
 
@@ -130,18 +119,34 @@ function App() {
     const [initialMovieForm, setInitialMovieForm] = useState(emptyMovie)
 
     const [savingMovie, setSavingMovie] = useState(false)
+    const [movieFieldErrors, setMovieFieldErrors] = useState({})
+    const sendingMovie = useRef(false)
     const [adminError, setAdminError] = useState('')
     const [adminMessage, setAdminMessage] = useState('')
+    const [adminMovieQuery, setAdminMovieQuery] = useState('')
 
     const [pendingTarget, setPendingTarget] = useState(null)
     const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false)
 
     // Сеанс, для которого открыта покупка билетов
     const [bookingSession, setBookingSession] = useState(null)
+    const [purchaseReturn, setPurchaseReturn] = useState(null)
+
+    function navigateMovie(movie) {
+        const path = movie ? '/movies/' + movie.id + (movie.sessionsView ? '/sessions' : '') : '/'
+        if (window.location.pathname !== path) window.history.pushState({}, '', path)
+        setSelectedMovie(movie)
+    }
+    useEffect(() => {
+        const pop = () => { setSelectedMovie(routeMovie()); setAdminOpen(false); setProfileOpen(false) }
+        window.addEventListener('popstate', pop)
+        return () => window.removeEventListener('popstate', pop)
+    }, [])
 
     const isAdmin = currentUser?.role === 'admin'
     const editingMovie = formTarget?.type === 'edit' ? formTarget.movie : null
     const showCreateForm = formTarget?.type === 'create'
+    const adminMovies = movies.filter(movie => movie.id === editingMovie?.id || matchesMovieSearch(movie, adminMovieQuery))
 
     const isDirty =
         formTarget !== null &&
@@ -149,17 +154,21 @@ function App() {
             ...movieForm,
             posterFile: movieForm.posterFile?.name ?? '',
             trailerFile: movieForm.trailerFile?.name ?? '',
+            stillFile: movieForm.stillFile?.name ?? '',
         }) !==
         JSON.stringify({
             ...initialMovieForm,
             posterFile: initialMovieForm.posterFile?.name ?? '',
             trailerFile: initialMovieForm.trailerFile?.name ?? '',
+            stillFile: initialMovieForm.stillFile?.name ?? '',
         })
 
-    async function loadMovies() {
+    async function loadMovies({ background = false } = {}) {
         try {
-            setLoading(true)
-            setError('')
+            if (!background) {
+                setLoading(true)
+                setError('')
+            }
 
             const response = await fetch(MOVIES_API_URL)
 
@@ -172,12 +181,12 @@ function App() {
             return true
         } catch (err) {
             console.error('Ошибка загрузки фильмов:', err)
-            setError(
-                'Не удалось загрузить фильмы. Проверьте, запущен ли сервер API.',
+            if (!background) setError(
+                'Не удалось загрузить каталог. Проверьте подключение и повторите попытку.',
             )
             return false
         } finally {
-            setLoading(false)
+            if (!background) setLoading(false)
         }
     }
 
@@ -195,7 +204,7 @@ function App() {
             } catch (err) {
                 console.error('Ошибка загрузки фильмов:', err)
                 setError(
-                    'Не удалось загрузить фильмы. Проверьте, запущен ли сервер API.',
+                    'Не удалось загрузить каталог. Проверьте подключение и повторите попытку.',
                 )
             } finally {
                 setLoading(false)
@@ -221,6 +230,12 @@ function App() {
                 if (response.ok) {
                     const user = await response.json()
                     setCurrentUser(user)
+                    const pending = readPurchaseReturn(sessionStorage, user.userId)
+                    if (pending) {
+                        setPurchaseReturn(pending)
+                        if (pending.phase === 'resume') setBookingSession({ id: pending.sessionId, returnHoldId: pending.holdId })
+                        else setProfileOpen(true)
+                    }
                 } else if (response.status === 401 || response.status === 403) {
                     localStorage.removeItem('accessToken')
                 }
@@ -236,6 +251,9 @@ function App() {
     useEffect(() => {
         function handleUnauthorized() {
             setCurrentUser(null)
+            setBookingSession(null)
+            setPurchaseReturn(null)
+            clearPurchaseReturn(sessionStorage)
         }
 
         window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
@@ -266,20 +284,10 @@ function App() {
             activeTab === 'all' ||
             (activeTab === 'premiere' && movie.releaseYear === 2026)
 
-        const matchesSearch = (movie.title ?? '')
-            .toLowerCase()
-            .includes(search.toLowerCase())
+        const matchesSearch = matchesMovieSearch(movie, search)
 
         return matchesTab && matchesSearch
     })
-
-    const currentBanner = banners[bannerIndex]
-
-    function changeBanner(direction) {
-        setBannerIndex(
-            (current) => (current + direction + banners.length) % banners.length,
-        )
-    }
 
     function getTargetKey(target) {
         if (!target) return 'none'
@@ -288,7 +296,8 @@ function App() {
         return target.type
     }
 
-    function openTarget(target) {
+    function openTarget(target, keepMessage = false) {
+        setMovieFieldErrors({})
         if (target?.type === 'create') {
             setFormTarget(target)
             setMovieForm({ ...emptyMovie })
@@ -306,7 +315,7 @@ function App() {
         }
 
         setAdminError('')
-        setAdminMessage('')
+        if (!keepMessage) setAdminMessage('')
         setPendingTarget(null)
         setUnsavedDialogOpen(false)
     }
@@ -334,6 +343,9 @@ function App() {
     }
 
     function updateMovieField(event) {
+        setMovieFieldErrors({})
+        setAdminError('')
+        setAdminMessage('')
         const { name, value, type, files } = event.target
 
         const fieldValue =
@@ -360,39 +372,11 @@ function App() {
             return false
         }
 
-        if (!movieForm.title.trim()) {
-            setAdminError('Введите название фильма.')
-            return false
-        }
-
-        if (!movieForm.durationMin || Number(movieForm.durationMin) < 1) {
-            setAdminError('Укажите корректную длительность фильма.')
-            return false
-        }
-
-        if (
-            movieForm.releaseYear &&
-            (Number(movieForm.releaseYear) < 1888 ||
-                Number(movieForm.releaseYear) > 2100)
-        ) {
-            setAdminError('Год выпуска должен быть от 1888 до 2100.')
-            return false
-        }
-
-        if (!movieForm.rentalStart || !movieForm.rentalEnd) {
-            setAdminError('Укажите начало и конец проката фильма.')
-            return false
-        }
-
-        if (movieForm.rentalEnd < movieForm.rentalStart) {
-            setAdminError('Конец проката не может быть раньше его начала.')
-            return false
-        }
-
         const isEditing = formTarget.type === 'edit'
-
-        if (!isEditing && !movieForm.posterFile) {
-            setAdminError('Выберите постер фильма.')
+        const fields = validateMovieForm(movieForm, isEditing)
+        setMovieFieldErrors(fields)
+        if (Object.keys(fields).length) {
+            setAdminError('Проверьте выделенные поля формы.')
             return false
         }
 
@@ -410,14 +394,12 @@ function App() {
         formData.append('rentalStart', movieForm.rentalStart)
         formData.append('rentalEnd', movieForm.rentalEnd)
 
-        if (movieForm.posterFile) {
-            formData.append('poster', movieForm.posterFile)
-        }
+        if (movieForm.youtubeUrl.trim()) formData.append('youtubeUrl', movieForm.youtubeUrl.trim())
+        else if (isEditing && initialMovieForm.youtubeUrl) formData.append('removeYoutubeTrailer', 'true')
+        appendMovieFiles(formData, movieForm)
 
-        if (movieForm.trailerFile) {
-            formData.append('trailer', movieForm.trailerFile)
-        }
-
+        if (sendingMovie.current) return false
+        sendingMovie.current = true
         setSavingMovie(true)
 
         try {
@@ -435,6 +417,7 @@ function App() {
             )
 
             const responseData = await response.json().catch(() => null)
+            setMovieFieldErrors(getApiFieldErrors(responseData))
 
             if (!response.ok) {
                 if (response.status === 401 || response.status === 403) {
@@ -443,17 +426,25 @@ function App() {
                     )
                 }
 
-                const validationErrors = getErrorMessages(responseData?.errors).join(' ')
-
-                throw new Error(
-                    validationErrors ||
-                    responseData?.message ||
-                    responseData?.detail ||
-                    responseData?.title ||
-                    'Не удалось сохранить фильм. Проверьте введённые данные.',
-                )
+                throw new Error(getApiErrorMessage(responseData, response.status))
             }
 
+            if (!isEditing && movieForm.stillFile) {
+                try {
+                    const body = new FormData()
+                    body.append('documentType', 'still')
+                    body.append('file', movieForm.stillFile)
+                    const upload = await fetch(API_BASE_URL + '/api/documents/movie/' + responseData.id, {
+                        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body,
+                    })
+                    if (!upload.ok) throw new Error(getApiErrorMessage(await upload.json().catch(() => null), upload.status))
+                } catch (error) {
+                    await loadMovies()
+                    openTarget({ type: 'edit', movie: responseData })
+                    setAdminError('Фильм сохранён. Кадр не загружен. Выберите его повторно. ' + getClientErrorMessage(error, ''))
+                    return false
+                }
+            }
             const refreshed = await loadMovies()
 
             setAdminMessage(
@@ -469,10 +460,11 @@ function App() {
             return true
         } catch (err) {
             setAdminError(
-                err.message || 'Произошла ошибка при сохранении фильма.',
+                getClientErrorMessage(err, 'Произошла ошибка при сохранении фильма.'),
             )
             return false
         } finally {
+            sendingMovie.current = false
             setSavingMovie(false)
         }
     }
@@ -483,13 +475,37 @@ function App() {
         const saved = await saveCurrentMovie()
 
         if (saved) {
-            openTarget(null)
+            openTarget(null, true)
+        }
+    }
+
+    async function deleteMovie(movie) {
+        if (sendingMovie.current || formTarget) return
+        if (!window.confirm(`Удалить фильм «${movie.title}»? Фильмы со связанными данными удалить нельзя.`)) return
+
+        sendingMovie.current = true
+        setSavingMovie(true)
+        setAdminError('')
+        setAdminMessage('')
+        try {
+            const response = await fetch(`${MOVIES_API_URL}/${movie.id}`, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}` },
+            })
+            if (!response.ok) throw new Error(getApiErrorMessage(await response.json().catch(() => null), response.status))
+            const refreshed = await loadMovies()
+            setAdminMessage(refreshed ? 'Фильм удалён.' : 'Фильм удалён. Обновите список.')
+        } catch (error) {
+            setAdminError(getClientErrorMessage(error, 'Не удалось удалить фильм.'))
+        } finally {
+            sendingMovie.current = false
+            setSavingMovie(false)
         }
     }
 
 
     function discardAndContinue() {
-        openTarget(pendingTarget)
+        applyPendingAction(pendingTarget)
     }
 
     function cancelUnsavedDialog() {
@@ -498,6 +514,9 @@ function App() {
     }
 
    function logout() {
+    clearPurchaseReturn(sessionStorage)
+    setPurchaseReturn(null)
+    setBookingSession(null)
     localStorage.removeItem('accessToken')
     setCurrentUser(null)
     setAdminOpen(false)
@@ -508,8 +527,27 @@ function App() {
     // Ведёт в личный кабинет из схемы зала, закрывая её и окно фильма.
     function openProfile() {
         setBookingSession(null)
-        setSelectedMovie(null)
+        navigateMovie(null)
         setProfileOpen(true)
+    }
+
+    function openTopUp(holdId) {
+        if (!currentUser || !bookingSession || !holdId) return
+        setPurchaseReturn(savePurchaseReturn(sessionStorage, currentUser.userId, bookingSession.id, holdId))
+        openProfile()
+    }
+
+    function resumePurchase() {
+        if (!purchaseReturn || purchaseReturn.userId !== currentUser?.userId) return
+        const context = savePurchaseReturn(sessionStorage, currentUser.userId, purchaseReturn.sessionId, purchaseReturn.holdId, 'resume')
+        setPurchaseReturn(context)
+        setProfileOpen(false)
+        setBookingSession({ id: context.sessionId, returnHoldId: context.holdId })
+    }
+
+    function finishPurchaseReturn() {
+        clearPurchaseReturn(sessionStorage)
+        setPurchaseReturn(null)
     }
 
     function toggleAdmin() {
@@ -527,7 +565,27 @@ function App() {
         setAdminMessage('')
     }
 
+    function showHome(section) {
+        setAdminOpen(false)
+        setProfileOpen(false)
+        setBookingSession(null)
+        openTarget(null)
+        navigateMovie(null)
+        window.history.replaceState({}, '', section ? '/#' + section : '/')
+        requestAnimationFrame(() => section ? document.getElementById(section)?.scrollIntoView() : window.scrollTo(0, 0))
+    }
+
+    function homeLink(event, section) {
+        event.preventDefault()
+        if (savingMovie) return
+        if (adminOpen && formTarget && isDirty) {
+            setPendingTarget({ type: 'home', section })
+            setUnsavedDialogOpen(true)
+        } else showHome(section)
+    }
+
     function applyPendingAction(target) {
+        if (target?.type === 'home') { showHome(target.section); return }
         if (target?.type === 'leave-admin') {
             setAdminOpen(false)
             openTarget(null)
@@ -542,6 +600,7 @@ function App() {
         if (target?.type === 'open-search') {
             setAdminOpen(false)
             openTarget(null)
+            showHome('afisha')
             setSearchOpen(true)
             return
         }
@@ -586,41 +645,13 @@ function App() {
             <header className="header">
                 <a
                     className="logo"
-                    href="#"
-                    aria-label="CinemaWebsite — главная"
-                    onClick={() => {
-                        if (profileOpen) {
-                            setProfileOpen(false)
-                            return
-                        }
-
-                        if (!adminOpen) return
-                        toggleAdmin()
-                    }}
-                >
-                    cin<span>ema</span>
+                    href="/" aria-label="CinemaWebsite — главная" onClick={event => homeLink(event, '')}>
+                    <span className="brand-mark" aria-hidden="true">▶</span>Cinema<span className="brand-period">.</span>
                 </a>
-<nav className="navigation">
-    <a
-        href="#afisha"
-        onClick={() => {
-            window.scrollTo({ top: 0, behavior: 'smooth' })
-            if (adminOpen) toggleAdmin()
-        }}
-    >
-        Афиша
-    </a>
-    <a
-        href="#about"
-        onClick={() => {
-            window.scrollTo({ top: 0, behavior: 'smooth' })
-            if (adminOpen) toggleAdmin()
-        }}
-    >
-        О проекте
-    </a>
-</nav>
-
+                <nav className="navigation" aria-label="Основное меню">
+                    <a href="/#afisha" onClick={event => homeLink(event, 'afisha')}>Афиша</a>
+                    <a href="/#about" onClick={event => homeLink(event, 'about')}>О нас</a>
+                </nav>
                 <div className="header-actions">
                     <button
                         className="icon-button"
@@ -638,6 +669,7 @@ function App() {
                                 openTarget(null)
                             }
 
+                            showHome('afisha')
                             setSearchOpen((current) => !current)
                         }}
                     >
@@ -720,16 +752,29 @@ function App() {
                         onChange={(event) => setSearch(event.target.value)}
                         autoFocus
                     />
-                    <button type="button" onClick={() => setSearchOpen(false)}>
+                    <button type="button" onClick={() => { setSearchOpen(false); setSearch('') }}>
                         Закрыть
                     </button>
                 </div>
             )}
 
 
-            {adminOpen && isAdmin ? (
-                <main className="admin-page">
-                    <div className="admin-heading">
+            {/* Страница фильма сохраняется под окном выбора мест или входа. */}
+            {selectedMovie && !adminOpen && !(profileOpen && currentUser) ? (
+                <MoviePage
+                    movie={selectedMovie}
+                    key={selectedMovie.id + (selectedMovie.sessionsView ? '-sessions' : '')}
+                    currentUser={currentUser}
+                    onRequireAuth={() => setAuthOpen(true)}
+                    onSessions={() => navigateMovie({ ...selectedMovie, sessionsView: true })}
+                    getMediaUrl={getMediaUrl}
+                    onClose={() => {
+                        if (!bookingSession && !authOpen) navigateMovie(selectedMovie.sessionsView ? { ...selectedMovie, sessionsView: false } : null)
+                    }}
+                    onBuy={(session) => setBookingSession(session)}
+                />
+            ) : adminOpen && isAdmin ? (
+                <main className="admin-page">                    <div className="admin-heading">
                         <div>
                             <span className="eyebrow">CinemaWebsite</span>
                             <h1>
@@ -737,18 +782,16 @@ function App() {
                                     ? 'Управление фильмами'
                                     : adminSection === 'sessions'
                                         ? 'Управление сеансами'
-                                        : 'Управление пользователями'}
+                                        : adminSection === 'statistics' ? 'Статистика кинотеатра' : 'Управление пользователями'}
                             </h1>
-                            <p>
-                                {adminSection === 'movies'
-                                    ? 'Добавляйте новые фильмы и редактируйте информацию о них.'
-                                    : adminSection === 'sessions'
+                            {adminSection !== 'movies' && <p>
+                                {adminSection === 'sessions'
                                         ? 'Создавайте расписание, изменяйте и отменяйте сеансы.'
-                                        : 'Просматривайте пользователей и управляйте доступом к аккаунтам.'}
-                            </p>
+                                        : adminSection === 'statistics' ? 'Продажи, отзывы и оценки зрителей.' : 'Просматривайте пользователей и управляйте доступом к аккаунтам.'}
+                            </p>}
                         </div>
 
-                        {adminSection === 'movies' && (
+                        {adminSection === 'movies' && !showCreateForm && (
                             <button
                                 className="admin-primary-button"
                                 type="button"
@@ -787,6 +830,7 @@ function App() {
                         >
                             Пользователи
                         </button>
+                        <button type="button" className={adminSection === 'statistics' ? 'active' : ''} onClick={() => setAdminSection('statistics')} disabled={formTarget !== null}>Статистика</button>
                     </div>
 
                     {adminMessage && (
@@ -811,6 +855,7 @@ function App() {
 
                                     <MovieForm
                                         movieForm={movieForm}
+                                        fieldErrors={movieFieldErrors}
                                         updateMovieField={updateMovieField}
                                         handleMovieSubmit={handleMovieSubmit}
                                         savingMovie={savingMovie}
@@ -823,7 +868,8 @@ function App() {
                             <section className="admin-movies-section">
                                 <div className="admin-list-heading">
                                     <h2>Фильмы в каталоге</h2>
-                                    <span>{movies.length} шт.</span>
+                                    <input type="search" aria-label="Поиск фильма по названию" placeholder="Поиск по названию"
+                                        value={adminMovieQuery} onChange={event => setAdminMovieQuery(event.target.value)} />
                                 </div>
 
                                 {loading ? (
@@ -832,9 +878,11 @@ function App() {
                                     <p className="admin-error">{error}</p>
                                 ) : movies.length === 0 ? (
                                     <p className="empty-message">Фильмов пока нет.</p>
+                                ) : adminMovies.length === 0 ? (
+                                    <p className="empty-message">По этому запросу ничего не найдено.</p>
                                 ) : (
                                     <div className="admin-movie-list">
-                                        {movies.map((movie) => {
+                                        {adminMovies.map((movie) => {
                                             const isThisMovieEditing =
                                                 editingMovie?.id === movie.id
 
@@ -863,16 +911,18 @@ function App() {
                                                             </p>
                                                         </div>
 
+                                                        {!isThisMovieEditing && <div className="admin-movie-actions">
                                                         <button
                                                             className="admin-edit-button"
                                                             type="button"
                                                             onClick={() => openEditMovie(movie)}
                                                             disabled={savingMovie}
                                                         >
-                                                            {isThisMovieEditing
-                                                                ? 'Редактируется'
-                                                                : 'Редактировать'}
+                                                            Редактировать
                                                         </button>
+                                                        <button className="admin-danger-button" type="button" disabled={savingMovie || !!formTarget}
+                                                            aria-label={`Удалить фильм «${movie.title}»`} onClick={() => deleteMovie(movie)}>Удалить</button>
+                                                        </div>}
                                                     </article>
 
                                                     {isThisMovieEditing && (
@@ -885,9 +935,12 @@ function App() {
 
                                                             <MovieForm
                                                                 movieForm={movieForm}
+                                                                fieldErrors={movieFieldErrors}
                                                                 updateMovieField={updateMovieField}
                                                                 handleMovieSubmit={handleMovieSubmit}
                                                                 savingMovie={savingMovie}
+                                                                movieId={movie.id}
+                                                                onMediaChanged={() => loadMovies({ background: true })}
                                                                 isEditing
                                                                 onCancel={() => requestTarget(null)}
                                                             />
@@ -903,65 +956,22 @@ function App() {
                     ) : adminSection === 'sessions' ? (
                         <AdminSessions movies={movies} />
                     ) : (
-                        <AdminUsers />
+                        adminSection === 'statistics' ? <AdminStatistics /> : <AdminUsers />
                     )}
                 </main>
             ) : profileOpen && currentUser ? (
 
-                <Profile onBack={() => setProfileOpen(false)} />
+                <Profile onBack={() => setProfileOpen(false)}
+                    startTopUp={purchaseReturn?.userId === currentUser.userId && purchaseReturn.phase === 'topup'}
+                    onTopUpSuccess={resumePurchase}
+                    onResumePurchase={purchaseReturn?.userId === currentUser.userId ? resumePurchase : undefined} />
             ) : (
                 <main>
-                    <section className="hero">
-                        <div
-                            className={`hero-background hero-background-${bannerIndex}`}
-                        />
-
-                        <div className="hero-content">
-                            <span className="eyebrow">{currentBanner.label}</span>
-                            <h1>{currentBanner.title}</h1>
-                            <p>{currentBanner.description}</p>
-                            <a href="#afisha" className="hero-button">
-                                Смотреть афишу <span>→</span>
-                            </a>
-                        </div>
-
-                        <button
-                            className="banner-arrow banner-arrow-left"
-                            onClick={() => changeBanner(-1)}
-                            aria-label="Предыдущий баннер"
-                        >
-                            ‹
-                        </button>
-
-                        <button
-                            className="banner-arrow banner-arrow-right"
-                            onClick={() => changeBanner(1)}
-                            aria-label="Следующий баннер"
-                        >
-                            ›
-                        </button>
-
-                        <div className="banner-dots">
-                            {banners.map((banner, index) => (
-                                <button
-                                    key={banner.title}
-                                    className={index === bannerIndex ? 'active' : ''}
-                                    onClick={() => setBannerIndex(index)}
-                                    aria-label={`Баннер ${index + 1}`}
-                                />
-                            ))}
-                        </div>
-                    </section>
+                    <HomeBanner />
 
                     <section className="movies-section" id="afisha">
                         <div className="section-heading">
-                            <div>
-                                <span className="eyebrow">Выбирайте и смотрите</span>
-                                <h2>Афиша</h2>
-                            </div>
-                            <a href="#afisha" className="all-link">
-                                Вся афиша <span>→</span>
-                            </a>
+                            <h2>Афиша</h2>
                         </div>
 
                         <div className="movie-toolbar">
@@ -985,7 +995,7 @@ function App() {
                             {loading ? (
                                 <p className="empty-message">Загружаем фильмы...</p>
                             ) : error ? (
-                                <p className="empty-message">{error}</p>
+                                <div className="empty-message" role="alert">{error} <button type="button" className="admin-secondary-button" onClick={loadMovies}>Повторить</button></div>
                             ) : visibleMovies.length > 0 ? (
                                 visibleMovies.map((movie) => (
                                     <article
@@ -993,11 +1003,11 @@ function App() {
                                         key={movie.id}
                                         role="button"
                                         tabIndex={0}
-                                        onClick={() => setSelectedMovie(movie)}
+                                        onClick={() => navigateMovie(movie)}
                                         onKeyDown={(event) => {
                                             if (event.key === 'Enter' || event.key === ' ') {
                                                 event.preventDefault()
-                                                setSelectedMovie(movie)
+                                                navigateMovie(movie)
                                             }
                                         }}
                                         aria-label={`Подробнее о фильме ${movie.title}`}
@@ -1007,7 +1017,8 @@ function App() {
                                                 <img
                                                     className="poster-image"
                                                     src={getMediaUrl(movie.posterUrl)}
-                                                    alt={movie.title}
+                                                        alt=""
+                                                        loading="lazy"
                                                 />
                                             )}
                                        
@@ -1030,15 +1041,13 @@ function App() {
 
                                         <div className="movie-info">
                                             <h3>{movie.title}</h3>
-                                            <p className="movie-genres">
-                                                {movie.country || 'Страна не указана'}
-                                            </p>
                                             <div className="movie-meta">
                                                 <span>
                                                     ◷ {formatDuration(movie.durationMin)}
                                                 </span>
                                                 <span>{movie.releaseYear}</span>
                                             </div>
+                                            <span className="movie-card-arrow" aria-hidden="true">↗</span>
                                         </div>
                                     </article>
                                 ))
@@ -1048,22 +1057,13 @@ function App() {
                         </div>
                     </section>
 
-                    <section className="about-section" id="about">
-                        <div>
-                            <span className="eyebrow">CinemaWebsite</span>
-                            <h2>Больше, чем просто кино</h2>
-                        </div>
-                        <p>
-                            Выбирайте фильмы, знакомьтесь с расписанием сеансов
-                            и планируйте свой следующий поход в кино.
-                        </p>
-                    </section>
+                    <AboutCinema />
                 </main>
             )}
 
             <footer className="footer">
-                <a className="logo" href="#">
-                    cin<span>ema</span>
+                <a className="logo" href="/" onClick={event => homeLink(event, '')}>
+                    <span className="brand-mark" aria-hidden="true">▶</span>Cinema<span className="brand-period">.</span>
                 </a>
                 <p>© 2026 CinemaWebsite</p>
             </footer>
@@ -1123,19 +1123,6 @@ function App() {
                 />
             )}
 
-            {selectedMovie && (
-                <MovieDetailsModal
-                    movie={selectedMovie}
-                    // Пока открыта схема зала или окно входа, окно фильма
-                    // не закрывается (в том числе по Escape).
-                    onClose={() => {
-                        if (!bookingSession && !authOpen) setSelectedMovie(null)
-                    }}
-                    getMediaUrl={getMediaUrl}
-                    onBuy={(session) => setBookingSession(session)}
-                />
-            )}
-
             {/* Гость видит схему зала без возможности выбрать места. */}
             {bookingSession && (
                 <BookingModal
@@ -1147,14 +1134,21 @@ function App() {
                     onRequireAuth={() => setAuthOpen(true)}
                     // После покупки и при нехватке средств ведём в личный кабинет.
                     onShowTickets={openProfile}
-                    onTopUp={openProfile}
+                    onTopUp={openTopUp}
+                    onPurchased={finishPurchaseReturn}
+                    onHoldChanged={holdId => {
+                        if (!holdId) { finishPurchaseReturn(); return }
+                        if (currentUser?.userId) setPurchaseReturn(savePurchaseReturn(sessionStorage, currentUser.userId, bookingSession.id, holdId, 'resume'))
+                    }}
                 />
             )}
         </div>
     )
 }
 
-function MovieForm({
+export function MovieForm({
+    movieId, onMediaChanged,
+    fieldErrors,
     movieForm,
     updateMovieField,
     handleMovieSubmit,
@@ -1163,7 +1157,9 @@ function MovieForm({
     onCancel,
 }) {
     return (
-        <form className="movie-admin-form" onSubmit={handleMovieSubmit}>
+        <form className="movie-admin-form" onSubmit={handleMovieSubmit} noValidate>
+            <fieldset className="admin-wide-field movie-form-group">
+                <legend>Сведения о фильме</legend>
             <label>
                 Название фильма *
                 <input
@@ -1173,6 +1169,7 @@ function MovieForm({
                     maxLength={200}
                     required
                 />
+            {fieldErrors.title && <span className="profile-error" role="alert">{fieldErrors.title}</span>}
             </label>
 
             <label>
@@ -1183,6 +1180,7 @@ function MovieForm({
                     onChange={updateMovieField}
                     maxLength={255}
                 />
+            {fieldErrors.originaltitle && <span className="profile-error" role="alert">{fieldErrors.originaltitle}</span>}
             </label>
 
             <label className="admin-wide-field">
@@ -1193,6 +1191,7 @@ function MovieForm({
                     onChange={updateMovieField}
                     rows={4}
                 />
+            {fieldErrors.description && <span className="profile-error" role="alert">{fieldErrors.description}</span>}
             </label>
 
             <label>
@@ -1205,6 +1204,7 @@ function MovieForm({
                     onChange={updateMovieField}
                     required
                 />
+            {fieldErrors.durationmin && <span className="profile-error" role="alert">{fieldErrors.durationmin}</span>}
             </label>
 
             <label>
@@ -1217,6 +1217,7 @@ function MovieForm({
                     value={movieForm.releaseYear}
                     onChange={updateMovieField}
                 />
+            {fieldErrors.releaseyear && <span className="profile-error" role="alert">{fieldErrors.releaseyear}</span>}
             </label>
 
             <label>
@@ -1227,6 +1228,7 @@ function MovieForm({
                     onChange={updateMovieField}
                     maxLength={100}
                 />
+            {fieldErrors.country && <span className="profile-error" role="alert">{fieldErrors.country}</span>}
             </label>
 
             <label>
@@ -1237,6 +1239,7 @@ function MovieForm({
                     onChange={updateMovieField}
                     maxLength={150}
                 />
+            {fieldErrors.director && <span className="profile-error" role="alert">{fieldErrors.director}</span>}
             </label>
 
             <label>
@@ -1247,12 +1250,15 @@ function MovieForm({
                     onChange={updateMovieField}
                     required
                 >
+                    {movieForm.ageRating && !['0+', '6+', '12+', '16+', '18+'].includes(movieForm.ageRating) &&
+                        <option value={movieForm.ageRating}>{movieForm.ageRating}</option>}
                     <option value="0+">0+</option>
                     <option value="6+">6+</option>
                     <option value="12+">12+</option>
                     <option value="16+">16+</option>
                     <option value="18+">18+</option>
                 </select>
+            {fieldErrors.agerating && <span className="profile-error" role="alert">{fieldErrors.agerating}</span>}
             </label>
 
             <label className="admin-wide-field">
@@ -1263,35 +1269,12 @@ function MovieForm({
                     onChange={updateMovieField}
                     rows={3}
                 />
+            {fieldErrors.actors && <span className="profile-error" role="alert">{fieldErrors.actors}</span>}
             </label>
 
-            <label className="admin-wide-field">
-                Постер фильма {!isEditing && '*'}
-                <input
-                    name="posterFile"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    onChange={updateMovieField}
-                    required={!isEditing}
-                />
-
-                {isEditing && movieForm.posterUrl && (
-                    <span>
-                        Текущий постер сохранится, если не выбрать новый.
-                    </span>
-                )}
-            </label>
-
-            <label className="admin-wide-field">
-                Трейлер фильма
-                <input
-                    name="trailerFile"
-                    type="file"
-                    accept=".mp4,.webm,video/mp4,video/webm"
-                    onChange={updateMovieField}
-                />
-            </label>
-
+            </fieldset>
+            <fieldset className="admin-wide-field movie-form-group">
+                <legend>Прокат</legend>
             <label>
                 Начало проката *
                 <input
@@ -1301,6 +1284,7 @@ function MovieForm({
                     onChange={updateMovieField}
                     required
                 />
+            {fieldErrors.rentalstart && <span className="profile-error" role="alert">{fieldErrors.rentalstart}</span>}
             </label>
 
             <label>
@@ -1312,7 +1296,62 @@ function MovieForm({
                     onChange={updateMovieField}
                     required
                 />
+            {fieldErrors.rentalend && <span className="profile-error" role="alert">{fieldErrors.rentalend}</span>}
             </label>
+            </fieldset>
+
+            <fieldset className="film-media admin-wide-field">
+                <legend>Медиафайлы фильма</legend>
+                <label>Ссылка на трейлер YouTube
+                    <input type="url" name="youtubeUrl" value={movieForm.youtubeUrl} onChange={updateMovieField} placeholder="https://youtu.be/…" />
+                    {fieldErrors.youtubeurl && <span className="profile-error" role="alert">{fieldErrors.youtubeurl}</span>}
+                </label>
+                <MovieDocuments key={movieId || 'new'} movieId={movieId} editable onChanged={onMediaChanged}
+                    renderMedia={documents => {
+                        const primary = type => documents.find(doc => doc.documentType === type && doc.isPrimary)
+                        const mediaUrl = type => {
+                            const url = movieForm[type + 'Url']
+                            return getMediaUrl(primary(type)?.url || (url?.startsWith('/api/documents/') && movieId ? '' : url))
+                        }
+                        const mediaName = type => primary(type)?.originalFileName || movieForm[type + 'Url']?.split('/').pop()
+                        return <>
+            <label className="admin-wide-field">
+                {isEditing ? 'Заменить постер' : 'Постер фильма *'}
+                <input
+                    name="posterFile"
+                    type="file"
+                    accept={imageAccept}
+                    onChange={updateMovieField}
+                    required={!isEditing}
+                />
+
+                <MediaPreview kind="poster" file={movieForm.posterFile} url={mediaUrl('poster')} name={mediaName('poster')} />
+                <small className="admin-media-hint">{imageHint} · лучше вертикальный постер 2:3</small>
+            {fieldErrors.poster && <span className="profile-error" role="alert">{fieldErrors.poster}</span>}
+            </label>
+
+            <label className="admin-wide-field">
+                Видео трейлера
+                <input
+                    name="trailerFile"
+                    type="file"
+                    accept={videoAccept}
+                    onChange={updateMovieField}
+                />
+                <MediaPreview kind="trailer" file={movieForm.trailerFile} url={mediaUrl('trailer')} name={mediaName('trailer')} />
+                <small className="admin-media-hint">{videoHint}</small>
+            {fieldErrors.trailer && <span className="profile-error" role="alert">{fieldErrors.trailer}</span>}
+            </label>
+
+                        </>
+                    }}
+                />
+                {!movieId && <label>Первый кадр для галереи<input type="file" name="stillFile" accept={imageAccept} onChange={updateMovieField} />
+                    <small className="admin-media-hint">{imageHint} · лучше горизонтальный кадр 16:9</small>
+                    {fieldErrors.still && <span className="profile-error" role="alert">{fieldErrors.still}</span>}
+                    <MediaPreview kind="still" file={movieForm.stillFile} />
+                </label>}
+            </fieldset>
 
             <div className="admin-form-actions admin-wide-field">
                 <button

@@ -9,6 +9,7 @@ namespace CinemaWebsite.Api.Controllers.Tickets;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class TicketsController : ControllerBase
 {
     private const string ActiveTicketStatus = "active";
@@ -80,6 +81,12 @@ public class TicketsController : ControllerBase
         if (!TryGetUserId(out var userId))
             return Unauthorized();
 
+        var ticket = await _bookingService.GetTicketAsync(id, userId, false, cancellationToken);
+        if (ticket == null) return NotFound(new { message = "Билет не найден." });
+        if (ticket.Status != ActiveTicketStatus)
+            return Conflict(new { message = "Билет возвращён — QR-код недоступен." });
+        Response.Headers.CacheControl = "no-store";
+
         var verificationUrl = await _bookingService.GetVerificationUrlAsync(
             id,
             userId,
@@ -112,6 +119,10 @@ public class TicketsController : ControllerBase
 
         if (document == null)
             return NotFound(new { message = "Билет не найден." });
+
+        if (document.Ticket.Status != ActiveTicketStatus)
+            return Conflict(new { message = "Билет возвращён — PDF недоступен." });
+        Response.Headers.CacheControl = "no-store";
 
         var pdf = _documentService.CreatePdf(new[] { document });
 

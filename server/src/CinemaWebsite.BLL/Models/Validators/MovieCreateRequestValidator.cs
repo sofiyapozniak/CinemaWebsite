@@ -57,7 +57,7 @@ public class MovieCreateRequestValidator
             .NotEqual(default(DateOnly))
             .WithMessage("Укажите дату окончания проката.")
             .GreaterThanOrEqualTo(x => x.RentalStart)
-            .WithMessage("Дата окончания проката не может быть раньше даты начала.");
+            .WithMessage("Дата окончания проката не может быть раньше даты начала проката.");
 
         RuleFor(x => x.Poster)
             .NotNull()
@@ -70,6 +70,10 @@ public class MovieCreateRequestValidator
             .WithMessage("Постер должен быть в формате JPG, JPEG, PNG или WEBP.")
             .Must(file => file == null || file.Length <= 10 * 1024 * 1024)
             .WithMessage("Размер постера не должен превышать 10 МБ.");
+
+        RuleFor(x => x.YoutubeUrl)
+            .Must(url => string.IsNullOrWhiteSpace(url) || YoutubeTrailer.Id(url) != null)
+            .WithMessage("Укажите ссылку https://youtu.be/… или https://www.youtube.com/watch?v=… с корректным идентификатором видео.");
 
         RuleFor(x => x.Trailer)
             .Must(file => file == null || file.Length > 0)

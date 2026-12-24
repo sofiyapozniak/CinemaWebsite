@@ -47,8 +47,8 @@ public class SmtpOptionsTests
 
     [Theory]
     [InlineData(465, SecureSocketOptions.SslOnConnect)]
-    [InlineData(587, SecureSocketOptions.StartTlsWhenAvailable)]
-    [InlineData(2525, SecureSocketOptions.StartTlsWhenAvailable)]
+    [InlineData(587, SecureSocketOptions.StartTls)]
+    [InlineData(2525, SecureSocketOptions.StartTls)]
     public void GetSecurity_ShouldChooseEncryptionByPort_ForGmail(
         int port,
         SecureSocketOptions expected)
@@ -63,7 +63,7 @@ public class SmtpOptionsTests
     [Theory]
     [InlineData("Ssl", SecureSocketOptions.SslOnConnect)]
     [InlineData("starttls", SecureSocketOptions.StartTls)]
-    [InlineData("AUTO", SecureSocketOptions.StartTlsWhenAvailable)]
+    [InlineData("AUTO", SecureSocketOptions.StartTls)]
     public void GetSecurity_ShouldRespectExplicitSetting(
         string security,
         SecureSocketOptions expected)

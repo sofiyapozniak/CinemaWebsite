@@ -1,4 +1,6 @@
 using AutoMapper;
+using CinemaWebsite.DAL;
+using Microsoft.EntityFrameworkCore;
 using CinemaWebsite.BLL.Models.Users;
 using CinemaWebsite.DAL.Abstractions;
 using CinemaWebsite.Data.Entities;
@@ -10,15 +12,32 @@ public class AdminUsersService : IAdminUsersService
     private readonly IBaseRepository<User> _userRepository;
     private readonly IBaseRepository<Role> _roleRepository;
     private readonly IMapper _mapper;
+    private readonly CinemaWebsiteDatabaseContext _db;
 
     public AdminUsersService(
         IBaseRepository<User> userRepository,
         IBaseRepository<Role> roleRepository,
-        IMapper mapper)
+        IMapper mapper,
+        CinemaWebsiteDatabaseContext db)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
         _mapper = mapper;
+        _db = db;
+    }
+
+    public async Task<AdminUsersPage> SearchAsync(string? search, int page, CancellationToken token = default)
+    {
+        page = Math.Clamp(page, 1, 100000);
+        var query = _db.Users.AsNoTracking().Where(x => x.Role.Name == "user");
+        var term = search?.Trim().ToLowerInvariant();
+        if (term?.Length > 150) throw new ArgumentException("Поисковый запрос не должен превышать 150 символов.");
+        if (!string.IsNullOrEmpty(term)) query = query.Where(x => x.FirstName.ToLower().Contains(term) || x.LastName.ToLower().Contains(term) || x.Email.ToLower().Contains(term));
+        var total = await query.CountAsync(token);
+        var items = await query.OrderBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id).Skip((page - 1) * 20).Take(20)
+            .Select(x => new AdminUserResponse { Id = x.Id, FirstName = x.FirstName, LastName = x.LastName, Email = x.Email,
+                Phone = x.Phone, Balance = x.Balance, CreatedAt = x.CreatedAt, IsBlocked = x.IsBlocked, AvatarUrl = x.AvatarUrl }).ToListAsync(token);
+        return new(items, total, page, 20);
     }
 
     public async Task<IReadOnlyList<AdminUserResponse>> GetUsersAsync(

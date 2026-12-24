@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import lockBodyScroll from '../utils/bodyScrollLock'
 import {
@@ -11,6 +11,8 @@ import './Booking.css'
 
 // Подробности билета. onRefund возвращает текст ошибки или null, если возврат прошёл.
 function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding }) {
+    const pdfInFlight = useRef(false)
+    const emailInFlight = useRef(false)
     const [confirming, setConfirming] = useState(false)
     const [error, setError] = useState('')
     const [qrUrl, setQrUrl] = useState('')
@@ -25,6 +27,7 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
     const [emailNotConfigured, setEmailNotConfigured] = useState(false)
 
     useEffect(() => {
+        if (ticket.status !== 'active') return
         let active = true
         let objectUrl = ''
 
@@ -51,7 +54,7 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
             active = false
             if (objectUrl) URL.revokeObjectURL(objectUrl)
         }
-    }, [ticket.id, qrRetry])
+    }, [ticket.id, ticket.status, qrRetry])
 
     useEffect(() => {
         function handleKeyDown(event) {
@@ -68,6 +71,8 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
     }, [onClose, refunding])
 
     async function handlePdfDownload() {
+        if (ticket.status !== 'active' || pdfInFlight.current) return
+        pdfInFlight.current = true
         setPdfLoading(true)
         setPdfError('')
 
@@ -84,11 +89,14 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
         } catch (err) {
             setPdfError(err.message || 'Не удалось скачать билет.')
         } finally {
+            pdfInFlight.current = false
             setPdfLoading(false)
         }
     }
 
     async function handleEmailSend() {
+        if (ticket.status !== 'active' || emailInFlight.current) return
+        emailInFlight.current = true
         setEmailLoading(true)
         setEmailMessage('')
         setEmailError('')
@@ -103,6 +111,7 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
             }
             setEmailError(err.message || 'Не удалось отправить письмо.')
         } finally {
+            emailInFlight.current = false
             setEmailLoading(false)
         }
     }
@@ -189,6 +198,8 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
                     </dl>
                 </div>
 
+                {ticket.status === 'refunded' && <p className="booking-notice" role="status">Билет возвращён. QR-код и PDF недоступны.</p>}
+                {ticket.status === 'active' && <>
                 <div className="ticket-qr-container" aria-live="polite">
                     {qrLoading ? (
                         <p className="booking-hint">Загружаем QR-код...</p>
@@ -229,6 +240,7 @@ function TicketDetailsModal({ ticket, getMediaUrl, onClose, onRefund, refunding 
                     )}
                 </div>
 
+                </>}
                 {pdfError && <p className="profile-error" role="alert">{pdfError}</p>}
                 {emailMessage && <p className="profile-success" role="status">{emailMessage}</p>}
                 {emailError && (

@@ -17,6 +17,10 @@ public class CinemaWebsiteDatabaseContext : DbContext
 
     public DbSet<Transaction> Transactions => Set<Transaction>();
 
+    public DbSet<Review> Reviews => Set<Review>();
+
+    public DbSet<Document> Documents => Set<Document>();
+
     public DbSet<Movie> Movies => Set<Movie>();
 
     public DbSet<Genre> Genres => Set<Genre>();

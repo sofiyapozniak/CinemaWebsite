@@ -19,6 +19,7 @@ public class BookingsController : ControllerBase
 
     // Схема зала со свободными и занятыми местами — доступна всем
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("sessions/{sessionId:long}/seats")]
     public async Task<IActionResult> GetSessionSeats(
         long sessionId,
@@ -26,9 +27,18 @@ public class BookingsController : ControllerBase
     {
         var seats = await _bookingService.GetSessionSeatsAsync(
             sessionId,
-            cancellationToken);
+            cancellationToken,
+            TryGetUserId(out var userId) ? userId : null);
 
         return Ok(seats);
+    }
+
+    [Authorize]
+    [HttpPut("holds")]
+    public async Task<IActionResult> Hold([FromBody] BookingCreateRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        return Ok(await _bookingService.HoldAsync(userId, request, cancellationToken));
     }
 
     // Билеты текущего пользователя
@@ -56,6 +66,9 @@ public class BookingsController : ControllerBase
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized();
+
+        if (!request.HoldBookingId.HasValue)
+            return Conflict(new { message = "Сначала выберите и удержите места на схеме зала." });
 
         var booking = await _bookingService.PurchaseAsync(
             userId,

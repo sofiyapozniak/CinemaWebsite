@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CinemaWebsite.BLL.Services.Bookings;
 
-public class BookingService : IBookingService
+public partial class BookingService : IBookingService
 {
     private const string ActiveTicketStatus = "active";
     private const string RefundedTicketStatus = "refunded";
@@ -24,24 +24,28 @@ public class BookingService : IBookingService
     private readonly IValidator<BookingCreateRequest> _validator;
     private readonly ITicketEmailQueue _ticketEmailQueue;
     private readonly TicketOptions _ticketOptions;
+    private readonly TimeProvider _timeProvider;
 
     public BookingService(
         CinemaWebsiteDatabaseContext context,
         IMapper mapper,
         IValidator<BookingCreateRequest> validator,
         ITicketEmailQueue ticketEmailQueue,
-        TicketOptions ticketOptions)
+        TicketOptions ticketOptions,
+        TimeProvider? timeProvider = null)
     {
         _context = context;
         _mapper = mapper;
         _validator = validator;
         _ticketEmailQueue = ticketEmailQueue;
         _ticketOptions = ticketOptions;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<SessionSeatsResponse> GetSessionSeatsAsync(
         long sessionId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        long? userId = null)
     {
         var session = await _context.Sessions
             .AsNoTracking()
@@ -65,12 +69,15 @@ public class BookingService : IBookingService
             .ThenBy(x => x.SeatNumber)
             .ToListAsync(cancellationToken);
 
-        var takenSeatIds = await GetTakenSeatIdsAsync(
-            session.Id,
-            null,
-            cancellationToken);
-
+        var now = ServerNow;
+        var occupied = await _context.Tickets.AsNoTracking().Include(x => x.Booking)
+            .Where(x => x.Booking.SessionId == sessionId).Where(SeatHoldRules.OccupiesSeat(now)).ToListAsync(cancellationToken);
+        var ownHold = userId.HasValue ? await _context.Bookings.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.SessionId == sessionId && x.UserId == userId && x.Status == "pending" && x.ExpiresAt > now, cancellationToken) : null;
         var response = _mapper.Map<SessionSeatsResponse>(session);
+        response.ServerNow = new DateTimeOffset(now, AppClock.CinemaUtcOffset);
+        response.HoldBookingId = ownHold?.Id;
+        response.HoldExpiresAt = ownHold?.ExpiresAt is { } expires ? new DateTimeOffset(expires, AppClock.CinemaUtcOffset) : null;
         response.Seats = seats
             .Select(seat =>
             {
@@ -78,7 +85,9 @@ public class BookingService : IBookingService
                 seatResponse.Price = TicketPrice.Calculate(
                     session.BasePrice,
                     seat.SeatType.PriceCoefficient);
-                seatResponse.IsTaken = takenSeatIds.Contains(seat.Id);
+                var ticket = occupied.FirstOrDefault(x => x.SeatId == seat.Id);
+                seatResponse.State = ticket == null ? "free" : ticket.Booking.Status == "paid" ? "sold" : ticket.Booking.UserId == userId ? "selected" : "held";
+                seatResponse.IsTaken = seatResponse.State is "sold" or "held";
                 return seatResponse;
             })
             .ToList();
@@ -130,10 +139,18 @@ public class BookingService : IBookingService
                 "Одно или несколько выбранных мест не найдены в зале. Обновите схему зала.");
         }
 
+        Booking? heldBooking = null;
+        if (request.HoldBookingId.HasValue)
+        {
+            heldBooking = await _context.Bookings.Include(x => x.Tickets).FirstOrDefaultAsync(x => x.Id == request.HoldBookingId, cancellationToken)
+                ?? throw new InvalidOperationException("Удержание не найдено.");
+            SeatHoldRules.CheckPurchase(heldBooking, userId, session.Id, seatIds, ServerNow);
+        }
         var takenSeatIds = await GetTakenSeatIdsAsync(
             session.Id,
             seatIds,
-            cancellationToken);
+            cancellationToken,
+            heldBooking?.Id);
 
         if (takenSeatIds.Count > 0)
         {
@@ -141,7 +158,7 @@ public class BookingService : IBookingService
                 "Одно или несколько выбранных мест уже заняты. Обновите схему зала.");
         }
 
-        var tickets = seats
+        var tickets = heldBooking != null ? heldBooking.Tickets.Where(x => x.Status == "active").ToList() : seats
             .OrderBy(x => x.RowNumber)
             .ThenBy(x => x.SeatNumber)
             .Select(seat => new Ticket
@@ -174,9 +191,13 @@ public class BookingService : IBookingService
                 $"к оплате {FormatMoney(totalAmount)}.");
         }
 
-        var now = AppClock.Now;
+        var now = ServerNow;
+        if (heldBooking != null) SeatHoldRules.CheckPurchase(heldBooking, userId, session.Id, seatIds, now);
+        var finalBlockReason = BookingRules.GetPurchaseBlockReason(session, now);
+        if (finalBlockReason != null) throw new InvalidOperationException(finalBlockReason);
+        foreach (var ticket in tickets) ticket.VerificationCode ??= TicketVerification.NewCode();
 
-        var booking = new Booking
+        var booking = heldBooking ?? new Booking
         {
             UserId = user.Id,
             SessionId = session.Id,
@@ -185,7 +206,10 @@ public class BookingService : IBookingService
             Tickets = tickets
         };
 
-        _context.Bookings.Add(booking);
+        if (heldBooking != null) _context.Tickets.RemoveRange(heldBooking.Tickets.Where(x => x.Status != "active").ToList());
+        booking.Status = PaidBookingStatus;
+        booking.ExpiresAt = null;
+        if (heldBooking == null) _context.Bookings.Add(booking);
 
         // Для бесплатного сеанса финансовая операция не создаётся:
         // сумма в transactions должна быть положительной.
@@ -403,7 +427,7 @@ public class BookingService : IBookingService
     {
         var ticket = await _context.Tickets
             .AsNoTracking()
-            .Where(x => x.Id == ticketId)
+            .Where(x => x.Id == ticketId && x.Booking.Status == "paid" && x.Status == ActiveTicketStatus)
             .Select(x => new { x.Booking.UserId, x.VerificationCode })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -425,7 +449,7 @@ public class BookingService : IBookingService
     {
         var ticket = await GetTicketAsync(ticketId, userId, allowAnyUser, cancellationToken);
 
-        if (ticket == null)
+        if (ticket == null || ticket.Status != ActiveTicketStatus)
         {
             return null;
         }
@@ -537,7 +561,7 @@ public class BookingService : IBookingService
     {
         var ticket = await _context.Tickets
             .AsNoTracking()
-            .Where(x => x.Id == ticketId)
+            .Where(x => x.Id == ticketId && (x.Booking.Status == "paid" || x.Booking.Status == "cancelled"))
             .Select(x => new { x.Booking.UserId, x.BookingId })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -630,23 +654,13 @@ public class BookingService : IBookingService
             .FirstOrDefaultAsync(cancellationToken) ?? code;
     }
 
-    private Task<List<long>> GetTakenSeatIdsAsync(
-        long sessionId,
-        List<long>? seatIds,
-        CancellationToken cancellationToken)
+    private Task<List<long>> GetTakenSeatIdsAsync(long sessionId, List<long>? seatIds,
+        CancellationToken cancellationToken, long? ownBookingId = null)
     {
-        var query = _context.Tickets
-            .AsNoTracking()
-            .Where(x =>
-                x.Status == ActiveTicketStatus &&
-                x.Booking.Status == PaidBookingStatus &&
-                x.Booking.SessionId == sessionId);
-
-        if (seatIds != null)
-        {
-            query = query.Where(x => seatIds.Contains(x.SeatId));
-        }
-
+        var query = _context.Tickets.AsNoTracking().Where(SeatHoldRules.OccupiesSeat(ServerNow))
+            .Where(x => x.Booking.SessionId == sessionId);
+        if (ownBookingId.HasValue) query = query.Where(x => x.BookingId != ownBookingId.Value);
+        if (seatIds != null) query = query.Where(x => seatIds.Contains(x.SeatId));
         return query.Select(x => x.SeatId).ToListAsync(cancellationToken);
     }
 
@@ -703,6 +717,7 @@ public class BookingService : IBookingService
     private static IQueryable<Ticket> WithTicketDetails(IQueryable<Ticket> tickets)
     {
         return tickets
+            .Where(x => x.Booking.Status == "paid" || x.Booking.Status == "cancelled")
             .Include(x => x.Seat)
                 .ThenInclude(x => x.SeatType)
             .Include(x => x.Booking)
@@ -721,6 +736,7 @@ public class BookingService : IBookingService
         var tickets = await _context.Tickets
             .AsNoTracking()
             .Where(predicate)
+            .Where(x => x.Booking.Status == "paid" || x.Booking.Status == "cancelled")
             .Include(x => x.Seat)
                 .ThenInclude(x => x.SeatType)
             .Include(x => x.Booking)
