@@ -17,36 +17,11 @@ import MoviePage from './components/MoviePage'
 import BookingModal from './components/BookingModal'
 import TicketVerificationPage from './components/TicketVerificationPage'
 import { UNAUTHORIZED_EVENT, getApiErrorMessage } from './api'
-import auditorium from './assets/cinema-auditorium.jpg'
-import lobby from './assets/cinema-lobby.jpg'
-import screen from './assets/cinema-screen.jpg'
-import cinemaBar from './assets/cinema-bar.jpg'
-import cinemaRows from './assets/cinema-rows.jpg'
+import { AboutCinema, HomeBanner } from './components/HomeFeatures'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '')
 const MOVIES_API_URL = `${API_BASE_URL}/api/Movies`
 const AUTH_API_URL = `${API_BASE_URL}/api/Auth`
-
-const banners = [
-    {
-        title: 'Вечер на большом экране.',
-        description:
-            'От первого кадра до титров. Найдите фильм на сегодня или запланируйте следующий поход в кино.',
-        image: auditorium,
-    },
-    {
-        title: 'Время для премьеры',
-        description:
-            'Знакомьтесь с новинками, смотрите трейлеры и выбирайте удобный сеанс.',
-        image: screen,
-    },
-    {
-        title: 'Ваш вечер. Ваше кино.',
-        description:
-            'Соберите друзей, найдите подходящие места в зале и оформите билеты онлайн.',
-        image: lobby,
-    },
-]
 
 const emptyMovie = {
     title: '',
@@ -130,7 +105,6 @@ function App() {
     const [error, setError] = useState('')
 
     const [activeTab, setActiveTab] = useState('all')
-    const [bannerIndex, setBannerIndex] = useState(0)
     const [searchOpen, setSearchOpen] = useState(false)
     const [search, setSearch] = useState('')
 
@@ -314,14 +288,6 @@ function App() {
 
         return matchesTab && matchesSearch
     })
-
-    const currentBanner = banners[bannerIndex]
-
-    function changeBanner(direction) {
-        setBannerIndex(
-            (current) => (current + direction + banners.length) % banners.length,
-        )
-    }
 
     function getTargetKey(target) {
         if (!target) return 'none'
@@ -684,7 +650,7 @@ function App() {
                 </a>
                 <nav className="navigation" aria-label="Основное меню">
                     <a href="/#afisha" onClick={event => homeLink(event, 'afisha')}>Афиша</a>
-                    <a href="/#about" onClick={event => homeLink(event, 'about')}>О проекте</a>
+                    <a href="/#about" onClick={event => homeLink(event, 'about')}>О нас</a>
                 </nav>
                 <div className="header-actions">
                     <button
@@ -1001,52 +967,7 @@ function App() {
                     onResumePurchase={purchaseReturn?.userId === currentUser.userId ? resumePurchase : undefined} />
             ) : (
                 <main>
-                    <section className="hero">
-                        <div
-                            className="hero-background"
-                            aria-hidden="true"
-                            key={currentBanner.image}
-                            style={{ '--hero-image': `url("${currentBanner.image}")` }}
-                        />
-
-                        <div className="hero-content">
-                            <h1>{currentBanner.title}</h1>
-                            <p>{currentBanner.description}</p>
-                            <a href="#afisha" className="hero-button">
-                                Смотреть афишу <span>→</span>
-                            </a>
-                        </div>
-
-                        <div className="banner-controls" role="group" aria-label="Баннеры">
-                            <button
-                                className="banner-arrow banner-arrow-left"
-                                onClick={() => changeBanner(-1)}
-                                aria-label="Предыдущий баннер"
-                            >
-                                ‹
-                            </button>
-
-                            <button
-                                className="banner-arrow banner-arrow-right"
-                                onClick={() => changeBanner(1)}
-                                aria-label="Следующий баннер"
-                            >
-                                ›
-                            </button>
-
-                            <div className="banner-dots">
-                                {banners.map((banner, index) => (
-                                    <button
-                                        key={banner.title}
-                                        className={index === bannerIndex ? 'active' : ''}
-                                        onClick={() => setBannerIndex(index)}
-                                        aria-label={`Баннер ${index + 1}`}
-                                        aria-current={index === bannerIndex ? 'true' : undefined}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                    </section>
+                    <HomeBanner />
 
                     <section className="movies-section" id="afisha">
                         <div className="section-heading">
@@ -1136,17 +1057,7 @@ function App() {
                         </div>
                     </section>
 
-                    <section className="about-section" id="about">
-                        <div className="about-visual" aria-hidden="true">
-                            <img src={cinemaRows} alt="" loading="lazy" />
-                            <img src={cinemaBar} alt="" loading="lazy" />
-                        </div>
-                        <div className="about-copy">
-                            <h2>Спланируйте свой киновечер</h2>
-                            <p>Откройте фильм в афише, чтобы посмотреть трейлер и расписание. Выберите время и места на схеме зала. Купленные билеты будут доступны в личном кабинете.</p>
-                            <a className="all-link" href="#afisha">Выбрать фильм <span aria-hidden="true">↗</span></a>
-                        </div>
-                    </section>
+                    <AboutCinema />
                 </main>
             )}
 

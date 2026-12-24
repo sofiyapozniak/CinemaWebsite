@@ -23,7 +23,7 @@
 }
 
     .logo span {
-        color: #7770ff;
+        color: var(--cinema-pink);
     }
 
 .navigation {
@@ -39,7 +39,7 @@
     }
 
         .navigation a:hover {
-            color: #817aff;
+            color: var(--cinema-pink-hover);
         }
 
 .header-actions {
@@ -100,7 +100,7 @@
     }
 
     .search-panel button {
-        background: #7770ff;
+        background: var(--cinema-pink);
         color: white;
         border: none;
         border-radius: 8px;
@@ -138,22 +138,14 @@
     align-items: center;
     padding: 0 7%;
     color: white;
-    background: #211b39;
+    background: var(--cinema-blue);
 }
 
 .hero-background {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #100d1b 0%, #171329dd 45%, #17132955 100%), radial-gradient(ellipse at 75% 35%, #7563b8 0%, transparent 55%), linear-gradient(135deg, #30204c, #15121e);
+    background: var(--cinema-blue);
     transition: background 0.3s;
-}
-
-.hero-background-1 {
-    background: linear-gradient(90deg, #100d1b 0%, #171329dd 45%, #17132955 100%), radial-gradient(ellipse at 75% 35%, #9b4d62 0%, transparent 55%), linear-gradient(135deg, #48202f, #15121e);
-}
-
-.hero-background-2 {
-    background: linear-gradient(90deg, #100d1b 0%, #171329dd 45%, #17132955 100%), radial-gradient(ellipse at 75% 35%, #356e77 0%, transparent 55%), linear-gradient(135deg, #173b42, #15121e);
 }
 
 .hero-content {
@@ -164,7 +156,7 @@
 
 .eyebrow {
     display: block;
-    color: #aaa3ff;
+    color: var(--cinema-pink-hover);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 2px;
@@ -182,7 +174,7 @@
 }
 
 .hero-content p {
-    color: #d0cdd8;
+    color: var(--cinema-text);
     font-size: 16px;
     line-height: 1.8;
     max-width: 620px;
@@ -292,7 +284,7 @@
 }
 
     .all-link span {
-        background: #7770ff;
+        background: var(--cinema-pink);
         width: 32px;
         height: 32px;
         border-radius: 50%;
@@ -330,7 +322,7 @@
                 position: absolute;
                 height: 4px;
                 border-radius: 4px;
-                background: #7770ff;
+                background: var(--cinema-pink);
                 bottom: -1px;
                 left: 0;
                 right: 0;
@@ -353,7 +345,7 @@
 
     .movie-card:hover {
         transform: translateY(-5px);
-        border-color: #7770ff;
+        border-color: var(--cinema-pink);
     }
 
 .movie-poster {
@@ -451,7 +443,7 @@
 
 .cinemas-section {
     padding: 90px 7%;
-    background: #19171f;
+    background: var(--cinema-panel);
     color: white;
 }
 
@@ -471,7 +463,7 @@
     align-items: center;
     gap: 40px;
     padding: 85px 7%;
-    background: #24202f;
+    background: var(--cinema-panel);
     color: white;
 }
 
@@ -578,7 +570,7 @@
     }
 
         .auth-switch button.active {
-            background: #7770ff;
+            background: var(--cinema-pink);
             color: #fff;
         }
 
@@ -614,7 +606,7 @@
     }
 
         .auth-form input:focus {
-            border-color: #7770ff;
+            border-color: var(--cinema-pink);
         }
 
         .auth-form input::placeholder {
@@ -633,7 +625,7 @@
     padding: 14px;
     border: none;
     border-radius: 9px;
-    background: #7770ff;
+    background: var(--cinema-pink);
     color: #fff;
     font-size: 15px;
     font-weight: 600;
@@ -642,7 +634,7 @@
 }
 
     .auth-submit:hover {
-        background: #625aff;
+        background: var(--cinema-pink-hover);
     }
 
     .auth-submit:disabled {
@@ -822,7 +814,7 @@
     border: none;
     border-radius: 8px;
     padding: 12px 20px;
-    background: #8b5cf6;
+    background: var(--cinema-pink);
     color: #fff;
     font-weight: 600;
     cursor: pointer;
@@ -831,7 +823,7 @@
 
     .admin-primary-button:hover,
     .admin-edit-button:hover {
-        background: #7040d8;
+        background: var(--cinema-pink-hover);
     }
 
     .admin-primary-button:disabled,
@@ -854,8 +846,8 @@
 
 .admin-form-section,
 .admin-movies-section {
-    background: #191625;
-    border: 1px solid #332a45;
+    background: var(--cinema-panel);
+    border: 1px solid var(--cinema-control);
     border-radius: 14px;
     padding: 25px;
     margin-bottom: 30px;
@@ -886,7 +878,7 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        color: #d8cde8;
+        color: var(--cinema-text);
         font-size: 14px;
     }
 
@@ -896,9 +888,9 @@
         width: 100%;
         box-sizing: border-box;
         padding: 11px 13px;
-        border: 1px solid #493c5e;
+        border: 1px solid var(--cinema-control);
         border-radius: 7px;
-        background: #100d18;
+        background: var(--cinema-black);
         color: #fff;
         font: inherit;
         outline: none;
@@ -907,7 +899,7 @@
         .movie-admin-form input:focus,
         .movie-admin-form textarea:focus,
         .movie-admin-form select:focus {
-            border-color: #a78bfa;
+            border-color: var(--cinema-pink-hover);
         }
 
     .movie-admin-form textarea {
@@ -928,7 +920,7 @@
 }
 
 .admin-secondary-button {
-    border: 1px solid #594b70;
+    border: 1px solid var(--cinema-border);
     border-radius: 8px;
     padding: 12px 20px;
     background: transparent;
@@ -937,7 +929,7 @@
 }
 
     .admin-secondary-button:hover {
-        background: #30263f;
+        background: var(--cinema-control);
     }
 
 .admin-movie-list {
@@ -957,9 +949,9 @@
     align-items: center;
     gap: 18px;
     padding: 15px;
-    border: 1px solid #332a45;
+    border: 1px solid var(--cinema-control);
     border-radius: 10px;
-    background: #120f1b;
+    background: var(--cinema-black);
     overflow: hidden;
     min-height: 135px;
 }
@@ -970,7 +962,7 @@
     flex: 0 0 75px;
     overflow: hidden;
     border-radius: 6px;
-    background: #30263f;
+    background: var(--cinema-control);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -985,7 +977,7 @@
 
     .admin-movie-poster span {
         padding: 5px;
-        color: #b9aecb;
+        color: var(--cinema-muted);
         font-size: 11px;
         text-align: center;
     }
@@ -1002,7 +994,7 @@
 
     .admin-movie-details p {
         margin: 4px 0;
-        color: #b9aecb;
+        color: var(--cinema-muted);
         font-size: 14px;
     }
 
@@ -1023,7 +1015,7 @@
     border-top: none;
     border-top-left-radius: 0;
     border-top-right-radius: 0;
-    background: #171322;
+    background: var(--cinema-panel);
     animation: admin-form-appear 0.2s ease-out;
 }
 
@@ -1061,9 +1053,9 @@
     width: 100%;
     max-width: 460px;
     padding: 28px;
-    border: 1px solid #493c5e;
+    border: 1px solid var(--cinema-control);
     border-radius: 14px;
-    background: #191625;
+    background: var(--cinema-panel);
     box-shadow: 0 20px 70px #0009;
 }
 
@@ -1075,7 +1067,7 @@
 
     .admin-unsaved-dialog p {
         margin: 0 0 24px;
-        color: #c5b9d6;
+        color: var(--cinema-muted);
         font-size: 14px;
         line-height: 1.6;
     }
@@ -1091,10 +1083,10 @@
     }
 
 .admin-danger-button {
-    border: 1px solid #8b414c;
+    border: 1px solid var(--cinema-danger-border);
     border-radius: 8px;
     padding: 12px 20px;
-    background: #51232d;
+    background: var(--cinema-danger-bg);
     color: #fff;
     font-weight: 600;
     cursor: pointer;
@@ -1102,7 +1094,7 @@
 }
 
     .admin-danger-button:hover {
-        background: #71313e;
+        background: var(--cinema-danger-bg);
     }
 
 @media (max-width: 650px) {
@@ -1159,16 +1151,16 @@
     padding: 10px 20px;
     border: 1px solid #444;
     border-radius: 8px;
-    background: #302939;
-    color: #f5efff;
+    background: var(--cinema-control);
+    color: var(--cinema-text);
     font: inherit;
     cursor: pointer;
 }
 
 .admin-section-tabs button.active {
-    background: #5543a3;
+    background: var(--cinema-control);
     color: #fff;
-    border-color: #7862cc;
+    border-color: var(--cinema-border-strong);
 }
 
 .admin-section-tabs button:disabled {
@@ -1188,7 +1180,7 @@
     }
 
     .movie-card:focus-visible {
-        outline: 2px solid #a78bfa;
+        outline: 2px solid var(--cinema-pink-hover);
         outline-offset: 4px;
     }
 
@@ -1214,9 +1206,9 @@
     max-height: calc(100vh - 48px);
     overflow-y: auto;
     padding: 30px;
-    border: 1px solid #493c5e;
+    border: 1px solid var(--cinema-control);
     border-radius: 18px;
-    background: #191625;
+    background: var(--cinema-panel);
     box-shadow: 0 25px 80px #000b;
     animation: admin-form-appear 0.2s ease-out;
 }
@@ -1228,9 +1220,9 @@
     z-index: 1;
     width: 38px;
     height: 38px;
-    border: 1px solid #594b70;
+    border: 1px solid var(--cinema-border);
     border-radius: 50%;
-    background: #100d18;
+    background: var(--cinema-black);
     color: #fff;
     font-size: 27px;
     line-height: 1;
@@ -1238,7 +1230,7 @@
 }
 
     .movie-modal-close:hover {
-        background: #30263f;
+        background: var(--cinema-control);
     }
 
 .movie-modal-content {
@@ -1253,7 +1245,7 @@
     aspect-ratio: 2 / 3;
     overflow: hidden;
     border-radius: 10px;
-    background: #30263f;
+    background: var(--cinema-control);
 }
 
     .movie-modal-poster img {
@@ -1282,7 +1274,7 @@
 
 .movie-modal-original {
     margin: 0 0 15px;
-    color: #a99bbd;
+    color: var(--cinema-muted);
 }
 
 .movie-modal-meta {
@@ -1294,21 +1286,21 @@
 
     .movie-modal-meta span {
         padding: 6px 10px;
-        border: 1px solid #493c5e;
+        border: 1px solid var(--cinema-control);
         border-radius: 6px;
-        color: #d8cde8;
+        color: var(--cinema-text);
         font-size: 13px;
     }
 
 .movie-modal-description {
-    color: #d0c6dd;
+    color: var(--cinema-text);
     font-size: 14px;
     line-height: 1.7;
     white-space: pre-line;
 }
 
 .movie-modal-detail {
-    color: #b9aecb;
+    color: var(--cinema-muted);
     font-size: 14px;
     line-height: 1.6;
 }
@@ -1320,7 +1312,7 @@
 .movie-modal-sessions {
     margin-top: 30px;
     padding-top: 22px;
-    border-top: 1px solid #332a45;
+    border-top: 1px solid var(--cinema-control);
 }
 
 .movie-modal-sessions-heading {
@@ -1338,7 +1330,7 @@
     }
 
 .movie-modal-session-count {
-    color: #b9aecb;
+    color: var(--cinema-muted);
     font-size: 14px;
 }
 
@@ -1354,9 +1346,9 @@
     align-items: center;
     gap: 20px;
     padding: 15px 18px;
-    border: 1px solid #332a45;
+    border: 1px solid var(--cinema-control);
     border-radius: 10px;
-    background: #120f1b;
+    background: var(--cinema-black);
 }
 
 .movie-session-date {
@@ -1371,12 +1363,12 @@
     }
 
     .movie-session-date span {
-        color: #a99bbd;
+        color: var(--cinema-muted);
         font-size: 13px;
     }
 
 .movie-session-time {
-    color: #c4b5fd;
+    color: var(--cinema-muted);
     font-size: 19px;
     font-weight: 700;
 }
@@ -1391,14 +1383,14 @@
 
 .admin-sessions-section {
     padding: 25px;
-    border: 1px solid #332a45;
+    border: 1px solid var(--cinema-control);
     border-radius: 14px;
-    background: #191625;
+    background: var(--cinema-panel);
 }
 
 .admin-sessions-description {
     margin: 8px 0 0;
-    color: #a99bbd;
+    color: var(--cinema-muted);
     font-size: 14px;
     line-height: 1.5;
 }
@@ -1406,9 +1398,9 @@
 .admin-session-form {
     margin: 20px 0 28px;
     padding: 22px;
-    border: 1px solid #493c5e;
+    border: 1px solid var(--cinema-control);
     border-radius: 10px;
-    background: #120f1b;
+    background: var(--cinema-black);
 }
 
 .admin-session-list {
@@ -1424,9 +1416,9 @@
     justify-content: space-between;
     gap: 20px;
     padding: 17px;
-    border: 1px solid #332a45;
+    border: 1px solid var(--cinema-control);
     border-radius: 10px;
-    background: #120f1b;
+    background: var(--cinema-black);
 }
 
 .admin-session-info {
@@ -1441,7 +1433,7 @@
 
     .admin-session-info p {
         margin: 5px 0;
-        color: #b9aecb;
+        color: var(--cinema-muted);
         font-size: 14px;
     }
 
@@ -1459,7 +1451,7 @@
     }
 
     .admin-session-status.cancelled {
-        background: #51232d;
+        background: var(--cinema-danger-bg);
         color: #fca5a5;
     }
 

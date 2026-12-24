@@ -18,7 +18,7 @@ public sealed class DocumentsController(DocumentsService documents, IObjectStora
     [HttpPost("movie/{movieId:long}")]
     [RequestSizeLimit(530_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 530_000_000)]
-    public async Task<IActionResult> Upload(long movieId, [FromForm] IFormFile file, [FromForm] string documentType, CancellationToken token) =>
+    public async Task<IActionResult> Upload(long movieId, IFormFile file, [FromForm] string documentType, CancellationToken token) =>
         Ok(await documents.UploadAsync(movieId, file, documentType, token));
 
     [Authorize(Roles = "admin")]

@@ -11,8 +11,8 @@ function Chart({ title, points, unit }) {
             <svg viewBox="0 0 600 200" role="img" aria-label={`${title}, ${unit}. Точные значения в таблице ниже.`}>
                 <text x="5" y="16">{max.toFixed(1)} {unit}</text>
                 <line x1="30" y1="165" x2="570" y2="165" stroke="currentColor" opacity=".3" />
-                <polyline points={coords} fill="none" stroke="#b59cff" strokeWidth="3" />
-                {points.length === 1 && <circle cx="30" cy={165 - (points[0].value - min) * 140 / (max - min)} r="5" fill="#b59cff" />}
+                <polyline points={coords} fill="none" stroke="var(--cinema-pink)" strokeWidth="3" />
+                {points.length === 1 && <circle cx="30" cy={165 - (points[0].value - min) * 140 / (max - min)} r="5" fill="var(--cinema-pink)" />}
                 <text x="30" y="193">{points[0]?.label}</text><text x="570" y="193" textAnchor="end">{points.at(-1)?.label}</text>
             </svg>
             <details><summary>Посмотреть значения</summary><div className="statistics-table"><table><thead><tr><th>Дата / фильм</th><th>{unit}</th></tr></thead><tbody>
