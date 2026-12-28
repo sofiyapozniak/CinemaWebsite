@@ -69,7 +69,7 @@ public class SmtpOptions
         // Gmail использует SSL на порту 465 и STARTTLS на порту 587.
         return Port == 465
             ? SecureSocketOptions.SslOnConnect
-            : SecureSocketOptions.StartTlsWhenAvailable;
+            : SecureSocketOptions.StartTls;
     }
 
     private static bool IsLoopback(string host)

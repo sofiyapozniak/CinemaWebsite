@@ -84,7 +84,12 @@ public class AuthService : IAuthService
             request.Password);
 
         await _userRepository.AddAsync(user, cancellationToken);
-        await _userRepository.SaveChangesAsync(cancellationToken);
+        try { await _userRepository.SaveChangesAsync(cancellationToken); }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException error)
+            when (error.InnerException is Npgsql.PostgresException { SqlState: "23505", ConstraintName: "users_email_key" })
+        {
+            throw new FluentValidation.ValidationException(new[] { new FluentValidation.Results.ValidationFailure("Email", "Пользователь с таким email уже зарегистрирован.") });
+        }
 
         return CreateAuthResponse(user, userRole.Name);
     }

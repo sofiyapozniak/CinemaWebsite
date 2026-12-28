@@ -105,6 +105,24 @@ public class ExceptionHandlingMiddlewareTests
         Assert.Contains("Укажите дату и время начала сеанса.", detail);
     }
 
+    [Fact]
+    public async Task InternalEfTranslationError_DoesNotExposeQuery()
+    {
+        using var db = new CinemaWebsiteDatabaseContext(new DbContextOptionsBuilder<CinemaWebsiteDatabaseContext>()
+            .UseNpgsql("Host=localhost;Database=not_connected").Options);
+        var body = await ExecuteAsync(context =>
+        {
+            // Генерация SQL без подключения. Произвольный метод нельзя перевести в SQL.
+            _ = db.Movies.Where(movie => IsUnsupported(movie.Title)).ToQueryString();
+            return Task.CompletedTask;
+        });
+        Assert.Equal(500, body.GetProperty("status").GetInt32());
+        Assert.DoesNotContain("LINQ", body.GetRawText());
+        Assert.DoesNotContain("IsUnsupported", body.GetRawText());
+    }
+
+    private static bool IsUnsupported(string value) => value.Length > 0;
+
     public static TheoryData<Type, int, string, bool> ExceptionCases
         => new()
         {

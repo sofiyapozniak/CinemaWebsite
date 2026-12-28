@@ -137,3 +137,24 @@
 		flex-direction: column;
 	}
 }
+
+.admin-search {
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 18px;
+    padding: 11px 15px;
+    border: 1px solid var(--cinema-border);
+    border-radius: 10px;
+    background: var(--cinema-panel);
+    color: #fff;
+    font-size: 14px;
+}
+
+    .admin-search:focus {
+        border-color: var(--cinema-pink);
+        outline: none;
+    }
+
+    .admin-search::placeholder {
+        color: var(--cinema-border-strong);
+    }

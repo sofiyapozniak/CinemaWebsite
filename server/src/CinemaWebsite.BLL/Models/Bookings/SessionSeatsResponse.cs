@@ -2,6 +2,10 @@ namespace CinemaWebsite.BLL.Models.Bookings;
 
 public class SessionSeatsResponse
 {
+    public DateTimeOffset ServerNow { get; set; }
+    public DateTimeOffset? HoldExpiresAt { get; set; }
+    public long? HoldBookingId { get; set; }
+
     public long SessionId { get; set; }
 
     public long MovieId { get; set; }

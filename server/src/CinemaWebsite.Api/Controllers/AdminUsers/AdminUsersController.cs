@@ -19,6 +19,10 @@ public class AdminUsersController : ControllerBase
         _adminUsersService = adminUsersService;
     }
 
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(CancellationToken token, string? search = null, int page = 1) =>
+        Ok(await _adminUsersService.SearchAsync(search, page, token));
+
     [HttpGet]
     public async Task<IActionResult> GetUsers(
         CancellationToken cancellationToken)

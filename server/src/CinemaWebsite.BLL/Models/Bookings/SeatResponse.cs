@@ -14,5 +14,7 @@ public class SeatResponse
 
     public decimal Price { get; set; }
 
+    public string State { get; set; } = "free";
+
     public bool IsTaken { get; set; }
 }

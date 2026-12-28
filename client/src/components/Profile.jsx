@@ -1,7 +1,9 @@
-﻿
-import { useCallback, useEffect, useState } from 'react'
+﻿import { getClientErrorMessage } from '../utils/apiErrors'
+import { getApiFieldErrors } from '../utils/apiErrors'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
 import TicketDetailsModal from './TicketDetailsModal'
-import { api } from '../api'
+import { api, getApiErrorMessage } from '../api'
 import {
     formatDate,
     formatDateTime,
@@ -30,38 +32,17 @@ function getPosterUrl(url) {
 
 // Сервер возвращает ошибки валидации либо массивом объектов { field, message },
 // либо словарём «поле: список сообщений».
-function getErrorMessages(errors) {
-    const items = Array.isArray(errors)
-        ? errors
-        : Object.values(errors ?? {}).flat()
-
-    return items
-        .map((item) => (typeof item === 'string' ? item : item?.message))
-        .filter(Boolean)
+async function getErrorMessage(response, setFields) {
+    const data = await response.json().catch(() => null)
+    setFields?.(getApiFieldErrors(data))
+    return getApiErrorMessage(data, response.status)
 }
 
-async function getErrorMessage(response) {
-    try {
-        const data = await response.json()
-
-        if (typeof data === 'string') return data
-        if (data.message) return data.message
-
-        const errorMessages = getErrorMessages(data.errors)
-
-        if (errorMessages.length > 0) {
-            return errorMessages.join(' ')
-        }
-
-        if (data.title) return data.title
-    } catch {
-        // Сервер мог вернуть ответ без JSON.
-    }
-
-    return `Ошибка сервера: ${response.status}`
-}
-
-function Profile({ onBack }) {
+function Profile({ onBack, startTopUp = false, onTopUpSuccess, onResumePurchase }) {
+    const savingProfile = useRef(false)
+    const toppingUp = useRef(false)
+    const refundInFlight = useRef(false)
+    const avatarInFlight = useRef(false)
     const [profile, setProfile] = useState(null)
     const [avatarFile, setAvatarFile] = useState(null)
     const [avatarPreview, setAvatarPreview] = useState('')
@@ -77,9 +58,10 @@ function Profile({ onBack }) {
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
+    const [fieldErrors, setFieldErrors] = useState({})
     const [message, setMessage] = useState('')
 
-    const [topUpOpen, setTopUpOpen] = useState(false)
+    const [topUpOpen, setTopUpOpen] = useState(startTopUp)
     const [amount, setAmount] = useState('')
     const [topUpLoading, setTopUpLoading] = useState(false)
 
@@ -87,7 +69,11 @@ function Profile({ onBack }) {
     const [transactions, setTransactions] = useState([])
     const [historyLoading, setHistoryLoading] = useState(true)
     const [historyError, setHistoryError] = useState('')
-    const [detailsTicket, setDetailsTicket] = useState(null)
+    const [detailsTicketId, setDetailsTicketId] = useState(null)
+    const detailsTicket = tickets.find(ticket => ticket.id === detailsTicketId)
+    const historyVersion = useRef(0)
+    const [openingTicket, setOpeningTicket] = useState(false)
+    const ticketRequest = useRef(false)
     const [refunding, setRefunding] = useState(false)
 
     const token = localStorage.getItem('accessToken')
@@ -122,7 +108,7 @@ function Profile({ onBack }) {
             })
 
             if (!response.ok) {
-                throw new Error(await getErrorMessage(response))
+                throw new Error(await getErrorMessage(response, setFieldErrors))
             }
 
             const data = await response.json()
@@ -134,7 +120,7 @@ function Profile({ onBack }) {
                 phone: data.phone ?? '',
             })
         } catch (err) {
-            setError(err.message || 'Не удалось загрузить профиль.')
+            setError(getClientErrorMessage(err, 'Не удалось загрузить профиль.'))
         } finally {
             setLoading(false)
         }
@@ -155,6 +141,7 @@ function Profile({ onBack }) {
     }, [loadProfile])
 
     const loadHistory = useCallback(async () => {
+        const version = ++historyVersion.current
         setHistoryLoading(true)
         setHistoryError('')
 
@@ -164,17 +151,19 @@ function Profile({ onBack }) {
                 api.getTransactions(),
             ])
 
+            if (version !== historyVersion.current) return
             setTickets(Array.isArray(ticketList) ? ticketList : [])
             setTransactions(
                 Array.isArray(transactionList) ? transactionList : [],
             )
         } catch (err) {
+            if (version !== historyVersion.current) return
             setHistoryError(
                 err.message ||
                     'Не удалось загрузить билеты и историю операций.',
             )
         } finally {
-            setHistoryLoading(false)
+            if (version === historyVersion.current) setHistoryLoading(false)
         }
     }, [])
 
@@ -185,6 +174,7 @@ function Profile({ onBack }) {
     }, [loadHistory])
 
     function updateField(event) {
+        setFieldErrors({})
         const { name, value } = event.target
 
         setForm((current) => ({
@@ -222,7 +212,8 @@ function Profile({ onBack }) {
     }
 
     async function handleAvatarUpload() {
-        if (!avatarFile || avatarLoading) return
+        if (!avatarFile || avatarInFlight.current) return
+        avatarInFlight.current = true
 
         setAvatarError('')
         setAvatarMessage('')
@@ -235,14 +226,16 @@ function Profile({ onBack }) {
             setAvatarPreview('')
             setAvatarMessage(data.message || 'Фотография профиля обновлена.')
         } catch (err) {
-            setAvatarError(err.message || 'Не удалось загрузить фотографию.')
+            setAvatarError(getClientErrorMessage(err, 'Не удалось загрузить фотографию.'))
         } finally {
+            avatarInFlight.current = false
             setAvatarLoading(false)
         }
     }
 
     async function handleAvatarDelete() {
-        if (avatarLoading) return
+        if (avatarInFlight.current) return
+        avatarInFlight.current = true
 
         setAvatarError('')
         setAvatarMessage('')
@@ -255,14 +248,17 @@ function Profile({ onBack }) {
             setAvatarPreview('')
             setAvatarMessage(data.message || 'Фотография профиля удалена.')
         } catch (err) {
-            setAvatarError(err.message || 'Не удалось удалить фотографию.')
+            setAvatarError(getClientErrorMessage(err, 'Не удалось удалить фотографию.'))
         } finally {
+            avatarInFlight.current = false
             setAvatarLoading(false)
         }
     }
 
     async function handleProfileSubmit(event) {
         event.preventDefault()
+        if (savingProfile.current) return
+        savingProfile.current = true
         setError('')
         setMessage('')
         setSaving(true)
@@ -282,7 +278,7 @@ function Profile({ onBack }) {
             })
 
             if (!response.ok) {
-                throw new Error(await getErrorMessage(response))
+                throw new Error(await getErrorMessage(response, setFieldErrors))
             }
 
             const data = await response.json()
@@ -294,29 +290,35 @@ function Profile({ onBack }) {
 
             setMessage('Данные профиля успешно сохранены.')
         } catch (err) {
-            setError(err.message || 'Не удалось сохранить изменения.')
+            setError(getClientErrorMessage(err, 'Не удалось сохранить изменения.'))
         } finally {
+            savingProfile.current = false
             setSaving(false)
         }
     }
 
     async function handleTopUp(event) {
         event.preventDefault()
+        setFieldErrors({})
+        if (toppingUp.current) return
         setError('')
         setMessage('')
 
         const value = Number(amount)
 
         if (!Number.isFinite(value) || value < 1 || value > 5000) {
-            setError('Введите сумму от 1 до 5000 BYN.')
+            setFieldErrors({ amount: 'Введите сумму от 1 до 5000 BYN.' })
+            setError('Проверьте сумму пополнения.')
             return
         }
 
         if (Number(value.toFixed(2)) !== value) {
-            setError('Сумма может содержать не более двух знаков после запятой.')
+            setFieldErrors({ amount: 'Сумма может содержать не более двух знаков после запятой.' })
+            setError('Проверьте сумму пополнения.')
             return
         }
 
+        toppingUp.current = true
         setTopUpLoading(true)
 
         try {
@@ -330,7 +332,7 @@ function Profile({ onBack }) {
             })
 
             if (!response.ok) {
-                throw new Error(await getErrorMessage(response))
+                throw new Error(await getErrorMessage(response, setFieldErrors))
             }
 
             const data = await response.json()
@@ -346,43 +348,60 @@ function Profile({ onBack }) {
 
             // В истории операций появляется новое пополнение.
             loadHistory()
+            onTopUpSuccess?.()
         } catch (err) {
-            setError(err.message || 'Не удалось пополнить баланс.')
+            setError(getClientErrorMessage(err, 'Не удалось пополнить баланс.'))
         } finally {
+            toppingUp.current = false
             setTopUpLoading(false)
         }
     }
 
     // Возвращает текст ошибки или null, если возврат прошёл успешно.
     async function handleRefund(ticket) {
+        if (refundInFlight.current) return 'Возврат уже выполняется.'
+        refundInFlight.current = true
         setRefunding(true)
 
         try {
             const data = await api.refundTicket(ticket.id)
+            ++historyVersion.current
 
             setError('')
             setMessage(
-                (data && data.message) ||
-                    'Билет возвращён, деньги зачислены на баланс.',
+                data?.ticket?.status === 'refunded' ? (data.message || 'Билет возвращён, деньги зачислены на баланс.') : '',
             )
 
-            // Открытое окно билета должно показать уже возвращённый билет.
-            const updatedTicket =
-                data && data.ticket
-                    ? data.ticket
-                    : { ...ticket, status: 'refunded', canRefund: false }
-
-            setDetailsTicket((current) =>
-                current && current.id === ticket.id ? updatedTicket : current,
-            )
+            // Обновляем единый источник карточки и модального окна до запроса истории.
+            if (data?.ticket?.status !== 'refunded') {
+                await loadHistory()
+                throw new Error('Сервер не подтвердил статус возврата. Обновите список билетов перед повторной попыткой.')
+            }
+            setTickets(current => current.map(item => item.id === ticket.id ? data.ticket : item))
             await Promise.all([loadProfile(), loadHistory()])
 
             return null
         } catch (err) {
-            return err.message || 'Не удалось вернуть билет.'
+            return getClientErrorMessage(err, 'Не удалось вернуть билет.')
         } finally {
+            refundInFlight.current = false
             setRefunding(false)
         }
+    }
+
+    async function openTicket(ticket) {
+        if (ticketRequest.current) return
+        ticketRequest.current = true
+        setOpeningTicket(true)
+        setHistoryError('')
+        try {
+            const fresh = await api.getTicket(ticket.id)
+            ++historyVersion.current
+            setHistoryLoading(false)
+            setTickets(current => current.map(item => item.id === fresh.id ? fresh : item))
+            setDetailsTicketId(fresh.id)
+        } catch (error) { setHistoryError(getClientErrorMessage(error, 'Не удалось обновить билет. Повторите попытку.')) }
+        finally { ticketRequest.current = false; setOpeningTicket(false) }
     }
 
     function renderHistoryError() {
@@ -423,6 +442,8 @@ function Profile({ onBack }) {
 
     return (
         <main className="profile-page">
+            {onResumePurchase && <PurchaseReturnNotice onResume={onResumePurchase} busy={topUpLoading} />}
+            {message && <p className="profile-success" role="status">{message}</p>}
             <div className="profile-heading">
                 <div>
                     <span className="profile-eyebrow">CinemaWebsite</span>
@@ -515,7 +536,8 @@ function Profile({ onBack }) {
                                 maxLength={100}
                                 required
                             />
-                        </label>
+                        {fieldErrors.firstname && <span className="profile-error" role="alert">{fieldErrors.firstname}</span>}
+</label>
 
                         <label>
                             Фамилия
@@ -526,7 +548,8 @@ function Profile({ onBack }) {
                                 maxLength={100}
                                 required
                             />
-                        </label>
+                        {fieldErrors.lastname && <span className="profile-error" role="alert">{fieldErrors.lastname}</span>}
+</label>
 
                         <label>
                             Электронная почта
@@ -553,7 +576,8 @@ function Profile({ onBack }) {
                             <span className="profile-hint">
                                 Формат: +375 и номер мобильного телефона.
                             </span>
-                        </label>
+                        {fieldErrors.phone && <span className="profile-error" role="alert">{fieldErrors.phone}</span>}
+</label>
 
                         <button
                             className="profile-primary-button"
@@ -656,7 +680,8 @@ function Profile({ onBack }) {
                                     <button
                                         className="profile-secondary-button"
                                         type="button"
-                                        onClick={() => setDetailsTicket(ticket)}
+                                        disabled={openingTicket}
+                                        onClick={() => openTicket(ticket)}
                                     >
                                         Подробнее
                                     </button>
@@ -665,7 +690,8 @@ function Profile({ onBack }) {
                                         <button
                                             className="profile-primary-button"
                                             type="button"
-                                            onClick={() => setDetailsTicket(ticket)}
+                                            disabled={openingTicket}
+                                        onClick={() => openTicket(ticket)}
                                         >
                                             Вернуть
                                         </button>
@@ -737,16 +763,12 @@ function Profile({ onBack }) {
                     ticket={detailsTicket}
                     getMediaUrl={getPosterUrl}
                     refunding={refunding}
-                    onClose={() => setDetailsTicket(null)}
+                    onClose={() => setDetailsTicketId(null)}
                     onRefund={handleRefund}
                 />
             )}
 
-            {message && (
-                <p className="profile-success" role="status">
-                    {message}
-                </p>
-            )}
+
 
             {error && (
                 <p className="profile-error" role="alert">
@@ -775,6 +797,7 @@ function Profile({ onBack }) {
                         <p>Введите сумму пополнения в белорусских рублях.</p>
 
                         <form className="profile-form" onSubmit={handleTopUp}>
+                            {error && <p className="profile-error" role="alert">{error}</p>}
                             <label>
                                 Сумма, BYN
                                 <input
@@ -782,12 +805,14 @@ function Profile({ onBack }) {
                                     min="1"
                                     max="5000"
                                     step="0.01"
+                                    name="amount"
                                     value={amount}
                                     onChange={(event) => setAmount(event.target.value)}
                                     placeholder="Например, 20.00"
                                     required
                                 />
-                            </label>
+                            {fieldErrors.amount && <span className="profile-error" role="alert">{fieldErrors.amount}</span>}
+</label>
 
                             <span className="profile-hint">
                                 Минимум 1 BYN, максимум 5000 BYN.
@@ -818,3 +843,11 @@ function Profile({ onBack }) {
 }
 
 export default Profile
+
+export function PurchaseReturnNotice({ onResume, busy = false }) {
+    return <section className="profile-card" aria-label="Незавершённая покупка">
+        <h2>У вас есть незавершённая покупка</h2>
+        <p>Вернитесь к своему сеансу. Если 5 минут ещё не истекли, выбранные места сохранятся. Таймер не продлевается.</p>
+        <button type="button" className="profile-primary-button" onClick={onResume} disabled={busy}>Продолжить покупку</button>
+    </section>
+}

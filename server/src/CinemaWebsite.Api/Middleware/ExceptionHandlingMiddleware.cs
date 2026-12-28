@@ -32,6 +32,14 @@ public class ExceptionHandlingMiddleware
 
             var (statusCode, title, message) = exception switch
             {
+                CinemaWebsite.DAL.Abstractions.StorageUnavailableException =>
+                    (503, "Хранилище недоступно", "Попробуйте повторить запрос позже."),
+
+                // Сообщения библиотек могут содержать LINQ, SQL и внутреннюю конфигурацию.
+                _ when exception is not ValidationException && exception.Source is { } source &&
+                    !source.StartsWith("CinemaWebsite.", StringComparison.Ordinal) =>
+                    (500, "Внутренняя ошибка сервера", "Произошла непредвиденная ошибка. Попробуйте позже."),
+
                 ArgumentException =>
                     (400, "Некорректный запрос",
                         exception.Message),

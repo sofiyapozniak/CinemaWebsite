@@ -4,16 +4,16 @@
     place-items: center;
     padding: 24px;
     box-sizing: border-box;
-    background: #100d18;
+    background: var(--cinema-black);
     color: #fff;
 }
 
 .ticket-verification-card {
     width: min(620px, 100%);
     padding: 32px;
-    border: 1px solid #493c5e;
+    border: 1px solid var(--cinema-control);
     border-radius: 16px;
-    background: #191625;
+    background: var(--cinema-panel);
     box-shadow: 0 20px 70px #0008;
 }
 
@@ -37,7 +37,7 @@
 }
 
 .ticket-verification-card p {
-    color: #d1c7df;
+    color: var(--cinema-text);
     line-height: 1.6;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .ticket-verification-details dt {
-    color: #a99bbd;
+    color: var(--cinema-muted);
 }
 
 .ticket-verification-details dd {
@@ -65,7 +65,7 @@
 .ticket-verification-home {
     display: inline-block;
     margin-top: 20px;
-    color: #c4b5fd;
+    color: var(--cinema-muted);
 }
 
 @media (max-width: 520px) {

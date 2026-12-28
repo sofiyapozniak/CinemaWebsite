@@ -11,6 +11,9 @@ public class BookingMappingProfile : Profile
     public BookingMappingProfile()
     {
         CreateMap<Session, SessionSeatsResponse>()
+            .ForMember(x => x.ServerNow, o => o.Ignore())
+            .ForMember(x => x.HoldExpiresAt, o => o.Ignore())
+            .ForMember(x => x.HoldBookingId, o => o.Ignore())
             .ForMember(destination => destination.SessionId,
                 options => options.MapFrom(source => source.Id))
             .ForMember(destination => destination.CinemaName,
@@ -28,6 +31,7 @@ public class BookingMappingProfile : Profile
 
         // Цена зависит от сеанса, поэтому заполняется в BookingService.
         CreateMap<Seat, SeatResponse>()
+            .ForMember(x => x.State, o => o.Ignore())
             .ForMember(destination => destination.SeatTypeName,
                 options => options.MapFrom(source => source.SeatType.Name))
             .ForMember(destination => destination.PriceCoefficient,
@@ -46,7 +50,7 @@ public class BookingMappingProfile : Profile
             .ForMember(destination => destination.MovieTitle,
                 options => options.MapFrom(source => source.Booking.Session.Movie.Title))
             .ForMember(destination => destination.PosterUrl,
-                options => options.MapFrom(source => source.Booking.Session.Movie.PosterUrl))
+                options => options.MapFrom(source => source.Booking.Session.Movie.MediaPosterUrl))
             .ForMember(destination => destination.StartTime,
                 options => options.MapFrom(source => source.Booking.Session.StartTime))
             .ForMember(destination => destination.CinemaName,

@@ -28,7 +28,7 @@
     }
 
 .profile-eyebrow {
-    color: #aaa3ff;
+    color: var(--cinema-pink-hover);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 2px;
@@ -43,9 +43,9 @@
 
 .profile-card {
     padding: 28px;
-    border: 1px solid #332a45;
+    border: 1px solid var(--cinema-control);
     border-radius: 14px;
-    background: #191625;
+    background: var(--cinema-panel);
 }
 
     .profile-card h2 {
@@ -71,20 +71,20 @@
         width: 100%;
         box-sizing: border-box;
         padding: 13px 14px;
-        border: 1px solid #493c5e;
+        border: 1px solid var(--cinema-control);
         border-radius: 8px;
         outline: none;
-        background: #100d18;
+        background: var(--cinema-black);
         color: #fff;
         font: inherit;
     }
 
         .profile-form input:focus {
-            border-color: #a78bfa;
+            border-color: var(--cinema-pink-hover);
         }
 
         .profile-form input:disabled {
-            background: #24202e;
+            background: var(--cinema-panel);
             color: #888;
             cursor: not-allowed;
         }
@@ -106,7 +106,7 @@
     width: 104px;
     height: 104px;
     flex: 0 0 104px;
-    border: 1px solid #493c5e;
+    border: 1px solid var(--cinema-control);
     border-radius: 50%;
     object-fit: cover;
 }
@@ -114,8 +114,8 @@
 .profile-avatar-fallback {
     display: grid;
     place-items: center;
-    background: #30263f;
-    color: #c4b5fd;
+    background: var(--cinema-control);
+    color: var(--cinema-muted);
     font-size: 30px;
     font-weight: 700;
 }
@@ -153,22 +153,22 @@
 
 .profile-primary-button {
     border: none;
-    background: #7770ff;
+    background: var(--cinema-pink);
     color: #fff;
 }
 
     .profile-primary-button:hover {
-        background: #625aff;
+        background: var(--cinema-pink-hover);
     }
 
 .profile-secondary-button {
-    border: 1px solid #594b70;
+    border: 1px solid var(--cinema-border);
     background: transparent;
     color: #fff;
 }
 
     .profile-secondary-button:hover {
-        background: #30263f;
+        background: var(--cinema-control);
     }
 
     .profile-primary-button:disabled,
@@ -193,7 +193,7 @@
 
     .profile-balance span {
         margin-left: 9px;
-        color: #aaa3ff;
+        color: var(--cinema-pink-hover);
         font-size: 20px;
         letter-spacing: 0;
     }
@@ -246,9 +246,9 @@
     width: 100%;
     max-width: 420px;
     padding: 35px;
-    border: 1px solid #493c5e;
+    border: 1px solid var(--cinema-control);
     border-radius: 15px;
-    background: #191625;
+    background: var(--cinema-panel);
     box-shadow: 0 20px 70px #0009;
 }
 

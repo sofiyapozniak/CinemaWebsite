@@ -120,26 +120,29 @@ public sealed class TicketEmailQueue : BackgroundService, ITicketEmailQueue
             {
                 return;
             }
+            catch (MailKit.Security.AuthenticationException)
+            {
+                _logger.LogError("SMTP отклонил аутентификацию для бронирования {BookingId}. Проверьте SMTP_USERNAME и пароль приложения SMTP_PASSWORD. Письмо не отправлено, повторите отправку после настройки.", bookingId);
+                return;
+            }
             catch (Exception exception)
             {
                 if (attempt == MaxAttempts)
                 {
                     _logger.LogError(
-                        exception,
                         "Не удалось отправить билеты бронирования {BookingId} " +
-                        "на почту.",
-                        bookingId);
+                        "на почту. Тип ошибки {ErrorType}. Доступна ручная повторная отправка.",
+                        bookingId, exception.GetType().Name);
 
                     return;
                 }
 
                 _logger.LogWarning(
-                    exception,
                     "Не удалось отправить билеты бронирования {BookingId} на почту. " +
-                    "Попытка {Attempt} из {MaxAttempts}.",
+                    "Попытка {Attempt} из {MaxAttempts}. Тип ошибки {ErrorType}.",
                     bookingId,
                     attempt,
-                    MaxAttempts);
+                    MaxAttempts, exception.GetType().Name);
 
                 try
                 {

@@ -1,5 +1,7 @@
+import { getClientErrorMessage } from '../utils/apiErrors'
+import { getApiErrorMessage } from '../api'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const API_BASE_URL = (
     import.meta.env.VITE_API_URL || 'http://localhost:8080'
@@ -11,8 +13,14 @@ function AdminUsers() {
     const [error, setError] = useState('')
     const [message, setMessage] = useState('')
     const [processingId, setProcessingId] = useState(null)
+    const [search, setSearch] = useState('')
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const version = useRef(0)
+    const changing = useRef(false)
 
     const loadUsers = useCallback(async (showLoading = true) => {
+        const id = ++version.current
         if (showLoading) {
             setLoading(true)
             setError('')
@@ -27,7 +35,7 @@ function AdminUsers() {
         }
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/AdminUsers`, {
+            const response = await fetch(`${API_BASE_URL}/api/AdminUsers/search?${new URLSearchParams({ search, page })}`, {
                 headers: {
                     Authorization: `Bearer ${token}`,
                 },
@@ -37,34 +45,41 @@ function AdminUsers() {
 
             if (!response.ok) {
                 throw new Error(
-                    data?.message || data?.title ||
+                    getApiErrorMessage(data, response.status) ||
                     'Не удалось загрузить пользователей.',
                 )
             }
 
-            setUsers(data)
+            if (id !== version.current) return
+            setError('')
+            setUsers(data.items)
+            setTotal(data.total)
         } catch (err) {
-            setError(err.message || 'Ошибка загрузки пользователей.')
+            if (id === version.current) setError(getClientErrorMessage(err, 'Ошибка загрузки пользователей.'))
         } finally {
-            setLoading(false)
+            if (id === version.current) setLoading(false)
         }
-    }, [])
+    }, [page, search])
 
     useEffect(() => {
         let active = true
 
-        Promise.resolve().then(() => {
+        const timer = setTimeout(() => {
             if (active) {
-                loadUsers(false)
+                loadUsers(true)
             }
-        })
+        }, 300)
 
         return () => {
             active = false
+            clearTimeout(timer)
+            version.current += 1
         }
     }, [loadUsers])
 
     async function toggleBlock(user) {
+        if (changing.current) return
+        changing.current = true
         const token = localStorage.getItem('accessToken')
         const action = user.isBlocked ? 'unblock' : 'block'
 
@@ -100,22 +115,31 @@ function AdminUsers() {
 
             await loadUsers()
         } catch (err) {
-            setError(err.message || 'Произошла ошибка.')
+            setError(getClientErrorMessage(err, 'Произошла ошибка.'))
         } finally {
+            changing.current = false
             setProcessingId(null)
         }
     }
 
-    if (loading) {
-        return <p className="empty-message">Загружаем пользователей...</p>
-    }
+    const filteredUsers = users
 
     return (
         <section className="admin-users-section">
             <div className="admin-list-heading">
                 <h2>Пользователи</h2>
-                <span>{users.length} чел.</span>
+                <span>{users.length} из {total} чел.</span>
             </div>
+
+            <input
+                className="admin-search"
+                type="search"
+                value={search}
+                onChange={(event) => { setSearch(event.target.value); setPage(1) }}
+                maxLength={150}
+                placeholder="Поиск по имени, фамилии или email"
+                aria-label="Поиск пользователей"
+            />
 
             {message && (
                 <p className="admin-success" role="status">
@@ -132,17 +156,20 @@ function AdminUsers() {
             <button
                 className="admin-secondary-button"
                 type="button"
-                onClick={loadUsers}
+                onClick={() => loadUsers()}
                 disabled={processingId !== null}
             >
                 Обновить список
             </button>
 
+            {loading && <p role="status">Загружаем пользователей…</p>}
             {users.length === 0 ? (
-                <p className="empty-message">Пользователей пока нет.</p>
+                <p className="empty-message">Пользователи не найдены.</p>
+            ) : filteredUsers.length === 0 ? (
+                <p className="empty-message">Никто не подходит под запрос «{search}».</p>
             ) : (
                 <div className="admin-users-list">
-                    {users.map((user) => (
+                    {filteredUsers.map((user) => (
                         <article className="admin-user-item" key={user.id}>
                             <div className="admin-user-info">
                                 <h3>
@@ -186,6 +213,7 @@ function AdminUsers() {
                     ))}
                 </div>
             )}
+            <nav className="admin-pagination" aria-label="Страницы пользователей"><button disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>Назад</button><span>{page} / {Math.max(1, Math.ceil(total / 20))}</span><button disabled={page * 20 >= total || loading} onClick={() => setPage(page + 1)}>Далее</button></nav>
         </section>
     )
 }

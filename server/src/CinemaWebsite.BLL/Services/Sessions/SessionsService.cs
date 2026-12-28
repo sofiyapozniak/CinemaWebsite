@@ -145,6 +145,12 @@ public class SessionsService : ISessionsService
         await _updateValidator.ValidateAndThrowAsync(
             request, cancellationToken);
 
+        await using var transaction = _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync(cancellationToken) : null;
+        // Serialize administration with holds, purchases and refunds before checking tickets.
+        await _context.Sessions.FromSqlInterpolated($"SELECT * FROM sessions WHERE id = {id} FOR UPDATE")
+            .AsNoTracking().ToListAsync(cancellationToken);
+
         var session = await _context.Sessions
             .Include(x => x.Movie)
             .Include(x => x.Hall)
@@ -165,6 +171,7 @@ public class SessionsService : ISessionsService
         }
 
         var hasTickets = await _context.Tickets
+            .Where(CinemaWebsite.BLL.Services.Bookings.SeatHoldRules.OccupiesSeat(AppClock.Now))
             .AnyAsync(
                 x => x.Status == "active" &&
                      x.Booking.SessionId == id,
@@ -216,6 +223,7 @@ public class SessionsService : ISessionsService
         session.Hall = hall;
 
         await SaveSessionAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         return _mapper.Map<SessionResponse>(session);
     }
@@ -224,6 +232,12 @@ public class SessionsService : ISessionsService
         long id,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction = _context.Database.CurrentTransaction == null
+            ? await _context.Database.BeginTransactionAsync(cancellationToken) : null;
+        // Serialize administration with holds, purchases and refunds before checking tickets.
+        await _context.Sessions.FromSqlInterpolated($"SELECT * FROM sessions WHERE id = {id} FOR UPDATE")
+            .AsNoTracking().ToListAsync(cancellationToken);
+
         var session = await _context.Sessions
             .FirstOrDefaultAsync(
                 x => x.Id == id,
@@ -241,6 +255,7 @@ public class SessionsService : ISessionsService
         }
 
         var hasTickets = await _context.Tickets
+            .Where(CinemaWebsite.BLL.Services.Bookings.SeatHoldRules.OccupiesSeat(AppClock.Now))
             .AnyAsync(
                 x => x.Status == "active" &&
                      x.Booking.SessionId == id,
@@ -255,6 +270,7 @@ public class SessionsService : ISessionsService
         session.Status = "cancelled";
 
         await SaveSessionAsync(cancellationToken);
+        if (transaction != null) await transaction.CommitAsync(cancellationToken);
 
         return true;
     }

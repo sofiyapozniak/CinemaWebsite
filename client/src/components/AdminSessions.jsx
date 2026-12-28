@@ -1,4 +1,7 @@
-﻿import { useCallback, useEffect, useState } from 'react'
+import { getClientErrorMessage } from '../utils/apiErrors'
+import { getApiFieldErrors } from '../utils/apiErrors'
+import { getApiErrorMessage } from '../api'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const API_BASE_URL = (
     import.meta.env.VITE_API_URL || 'http://localhost:8080'
@@ -32,10 +35,12 @@ function formatDateTime(value) {
 }
 
 function AdminSessions({ movies }) {
+    const changing = useRef(false)
     const [sessions, setSessions] = useState([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
+    const [fieldErrors, setFieldErrors] = useState({})
     const [message, setMessage] = useState('')
     const [editingId, setEditingId] = useState(null)
     const [formOpen, setFormOpen] = useState(false)
@@ -60,14 +65,14 @@ function AdminSessions({ movies }) {
 
             if (!response.ok) {
                 throw new Error(
-                    data?.message || data?.detail || data?.title ||
+                    getApiErrorMessage(data, response.status) ||
                     'Не удалось загрузить сеансы.',
                 )
             }
 
             setSessions(Array.isArray(data) ? data : [])
         } catch (err) {
-            setError(err.message || 'Ошибка загрузки сеансов.')
+            setError(getClientErrorMessage(err, 'Ошибка загрузки сеансов.'))
         } finally {
             setLoading(false)
         }
@@ -120,6 +125,9 @@ function AdminSessions({ movies }) {
     }
 
     function updateField(event) {
+        setError('')
+        setMessage('')
+        setFieldErrors({})
         const { name, value } = event.target
         setForm((current) => ({ ...current, [name]: value }))
     }
@@ -132,12 +140,14 @@ function AdminSessions({ movies }) {
         const price = Number(form.basePrice)
 
         if (!form.movieId || !form.date || !form.time) {
+            setFieldErrors({ movieid: !form.movieId ? 'Выберите фильм.' : '', starttime: !form.date || !form.time ? 'Укажите дату и время.' : '' })
             setError('Заполните все обязательные поля.')
             return
         }
 
         if (!Number.isFinite(price) || price < 0 || price > 99999999.99) {
-            setError('Укажите корректную стоимость сеанса.')
+            setFieldErrors({ baseprice: 'Укажите корректную стоимость сеанса.' })
+            setError('Проверьте стоимость сеанса.')
             return
         }
 
@@ -148,6 +158,8 @@ function AdminSessions({ movies }) {
             basePrice: price,
         }
 
+        if (changing.current) return
+        changing.current = true
         setSaving(true)
 
         try {
@@ -168,8 +180,9 @@ function AdminSessions({ movies }) {
             const data = await response.json().catch(() => null)
 
             if (!response.ok) {
+                setFieldErrors(getApiFieldErrors(data))
                 throw new Error(
-                    data?.message || data?.detail || data?.title ||
+                    getApiErrorMessage(data, response.status) ||
                     'Не удалось сохранить сеанс.',
                 )
             }
@@ -182,8 +195,9 @@ function AdminSessions({ movies }) {
             closeForm()
             await loadSessions()
         } catch (err) {
-            setError(err.message || 'Ошибка сохранения сеанса.')
+            setError(getClientErrorMessage(err, 'Ошибка сохранения сеанса.'))
         } finally {
+            changing.current = false
             setSaving(false)
         }
     }
@@ -195,6 +209,9 @@ function AdminSessions({ movies }) {
 
         if (!confirmed) return
 
+        if (changing.current) return
+        changing.current = true
+        setSaving(true)
         setError('')
         setMessage('')
 
@@ -212,7 +229,7 @@ function AdminSessions({ movies }) {
             if (!response.ok) {
                 const data = await response.json().catch(() => null)
                 throw new Error(
-                    data?.message || data?.detail || data?.title ||
+                    getApiErrorMessage(data, response.status) ||
                     'Не удалось отменить сеанс.',
                 )
             }
@@ -220,8 +237,8 @@ function AdminSessions({ movies }) {
             setMessage('Сеанс отменён.')
             await loadSessions()
         } catch (err) {
-            setError(err.message || 'Ошибка отмены сеанса.')
-        }
+            setError(getClientErrorMessage(err, 'Ошибка отмены сеанса.'))
+        } finally { changing.current = false; setSaving(false) }
     }
 
     return (
@@ -253,7 +270,7 @@ function AdminSessions({ movies }) {
             )}
 
             {formOpen && (
-                <form className="movie-admin-form admin-session-form" onSubmit={saveSession}>
+                <form className="movie-admin-form admin-session-form" onSubmit={saveSession} noValidate>
                     <div className="admin-form-heading admin-wide-field">
                         <h2>{editingId ? 'Редактирование сеанса' : 'Новый сеанс'}</h2>
                     </div>
@@ -273,7 +290,8 @@ function AdminSessions({ movies }) {
                                 </option>
                             ))}
                         </select>
-                    </label>
+                    {fieldErrors.movieid && <span className="profile-error" role="alert">{fieldErrors.movieid}</span>}
+</label>
 
                     <label>
                         Дата *
@@ -284,7 +302,8 @@ function AdminSessions({ movies }) {
                             onChange={updateField}
                             required
                         />
-                    </label>
+                    {fieldErrors.starttime && <span className="profile-error" role="alert">{fieldErrors.starttime}</span>}
+</label>
 
                     <label>
                         Время начала *
@@ -295,7 +314,8 @@ function AdminSessions({ movies }) {
                             onChange={updateField}
                             required
                         />
-                    </label>
+                    {fieldErrors.starttime && <span className="profile-error" role="alert">{fieldErrors.starttime}</span>}
+</label>
 
                     <label>
                         Стоимость (BYN) *
@@ -309,7 +329,8 @@ function AdminSessions({ movies }) {
                             onChange={updateField}
                             required
                         />
-                    </label>
+                    {fieldErrors.baseprice && <span className="profile-error" role="alert">{fieldErrors.baseprice}</span>}
+</label>
 
                     <label>
                         Зал

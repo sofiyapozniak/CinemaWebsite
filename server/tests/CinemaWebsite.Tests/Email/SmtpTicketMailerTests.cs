@@ -42,6 +42,25 @@ public class SmtpTicketMailerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SendAsync_DoesNotRetryAcceptedMessage_WhenQuitFails()
+    {
+        _server.RejectQuit = true;
+        await _mailer.SendAsync("viewer@example.invalid", "Ticket", "<p>Ticket</p>", Array.Empty<EmailAttachment>());
+        Assert.Single(_server.Messages);
+    }
+
+    [Fact]
+    public async Task AutoSecurity_RejectsServerWithoutTls_BeforeSendingCredentials()
+    {
+        var options = _server.CreateOptions();
+        options.Security = "Auto";
+        var mailer = new SmtpTicketMailer(options);
+        await Assert.ThrowsAnyAsync<Exception>(() => mailer.SendAsync("viewer@example.invalid", "Ticket", "Ticket", Array.Empty<EmailAttachment>()));
+        Assert.Empty(_server.Authentications);
+        Assert.Empty(_server.Messages);
+    }
+
+    [Fact]
     public async Task SendAsync_ShouldDeliverLetterWithPdfAttachment()
     {
         var pdf = Encoding.Latin1.GetBytes("%PDF-1.7 demo ticket content");

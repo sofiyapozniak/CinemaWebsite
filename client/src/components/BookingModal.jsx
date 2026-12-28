@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { returnedHoldMessage } from '../utils/purchaseReturn'
+import { holdDeadline } from '../utils/holdTimer'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import lockBodyScroll from '../utils/bodyScrollLock'
 import {
@@ -50,6 +52,20 @@ function buildSeatTypes(seats) {
     return [...types.values()].sort((a, b) => a.price - b.price)
 }
 
+// Известные типы мест получают собственный стиль; незнакомые типы
+// отображаются как стандартные.
+const SEAT_TYPE_CLASSES = {
+    'стандарт': 'standard',
+    'комфорт': 'comfort',
+    'comfort': 'comfort',
+    'standard': 'standard',
+    'vip': 'vip',
+}
+
+function seatTypeClass(name) {
+    return SEAT_TYPE_CLASSES[String(name).toLowerCase().trim()] ?? 'standard'
+}
+
 function BookingModal({
     session,
     currentUser,
@@ -57,6 +73,8 @@ function BookingModal({
     onRequireAuth,
     onShowTickets,
     onTopUp,
+    onPurchased,
+    onHoldChanged,
 }) {
     const [layout, setLayout] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -66,25 +84,64 @@ function BookingModal({
     const [purchasing, setPurchasing] = useState(false)
     const [result, setResult] = useState(null)
 
-    const loadSeats = useCallback(async () => {
-        setLoading(true)
-        setError('')
+    const [holding, setHolding] = useState(false)
+    const [remaining, setRemaining] = useState(0)
+    const requestVersion = useRef(0)
+    const changing = useRef(false)
+    const deadline = useRef(0)
+    const timedHoldId = useRef(null)
+    const returnChecked = useRef(false)
+    const resultRef = useRef(false)
 
+    const applyLayout = useCallback((data, sentAt) => {
+        setLayout(data)
+        setSelectedIds(data.seats.filter(seat => seat.state === 'selected').map(seat => seat.id))
+        const now = Date.now()
+        deadline.current = holdDeadline(data, sentAt, now, timedHoldId.current, deadline.current)
+        timedHoldId.current = data.holdBookingId
+        setRemaining(Math.max(0, Math.ceil((deadline.current - now) / 1000)))
+    }, [])
+
+    const loadSeats = useCallback(async (quiet = false) => {
+        if (changing.current) return
+        const version = ++requestVersion.current
+        if (!quiet) setLoading(true)
+        const sentAt = Date.now()
         try {
-            setLayout(await api.getSessionSeats(session.id))
+            const data = await api.getSessionSeats(session.id)
+            if (version === requestVersion.current) {
+                if (timedHoldId.current && !data.holdBookingId && !resultRef.current) {
+                    setNeedTopUp(false)
+                    setError('Срок удержания закончился. Выберите свободные места заново.')
+                }
+                applyLayout(data, sentAt)
+                if (session.returnHoldId && !returnChecked.current) {
+                    returnChecked.current = true
+                    setError(returnedHoldMessage({ holdId: session.returnHoldId }, data))
+                }
+            }
         } catch (err) {
-            setError(err.message || 'Не удалось загрузить схему зала.')
+            if (version === requestVersion.current) setError(err.message || 'Не удалось обновить схему зала.')
         } finally {
-            setLoading(false)
+            if (version === requestVersion.current) setLoading(false)
         }
-    }, [session.id])
+    }, [session.id, session.returnHoldId, applyLayout])
 
-    // Загрузка запускается отложенно, чтобы не вызывать setState прямо в эффекте.
     useEffect(() => {
-        Promise.resolve().then(() => {
-            loadSeats()
-        })
-    }, [loadSeats])
+        let cancelled = false
+        let timeout
+        async function poll(first = false) {
+            await loadSeats(!first)
+            if (!cancelled) timeout = setTimeout(poll, 4000)
+        }
+        Promise.resolve().then(() => { if (!cancelled) poll(true) })
+        return () => { cancelled = true; clearTimeout(timeout); requestVersion.current += 1 }
+    }, [loadSeats, currentUser?.userId])
+
+    useEffect(() => {
+        const timer = setInterval(() => setRemaining(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000))), 1000)
+        return () => clearInterval(timer)
+    }, [])
 
     useEffect(() => {
         function handleKeyDown(event) {
@@ -113,36 +170,52 @@ function BookingModal({
         0,
     )
 
-    function toggleSeat(seat) {
-        if (!canSelect || seat.isTaken) return
-
+    async function toggleSeat(seat, sentAt) {
+        if (!canSelect || seat.isTaken || changing.current) return
+        changing.current = true
+        const version = ++requestVersion.current
+        setHolding(true)
+        setError('')
         setNeedTopUp(false)
-        setSelectedIds((current) =>
-            current.includes(seat.id)
-                ? current.filter((id) => id !== seat.id)
-                : [...current, seat.id],
-        )
+        const ids = selectedIds.includes(seat.id) ? selectedIds.filter(id => id !== seat.id) : [...selectedIds, seat.id]
+        try {
+            const data = await api.holdSeats(session.id, ids, layout.holdBookingId)
+            if (version === requestVersion.current) {
+                applyLayout(data, sentAt)
+                onHoldChanged?.(ids.length ? data.holdBookingId : null)
+            }
+        } catch (err) {
+            if (version === requestVersion.current) setError(err.message || 'Не удалось удержать места.')
+        } finally {
+            changing.current = false
+            setHolding(false)
+            await loadSeats(true)
+        }
     }
 
     async function handlePurchase() {
-        if (selectedIds.length === 0 || purchasing) return
+        if (selectedIds.length === 0 || changing.current || remaining <= 0 || !layout.holdBookingId) return
+        changing.current = true
+        ++requestVersion.current
 
         setPurchasing(true)
         setError('')
         setNeedTopUp(false)
 
         try {
-            const booking = await api.purchase(session.id, selectedIds)
+            const booking = await api.purchase(session.id, selectedIds, layout.holdBookingId)
 
             setSelectedIds([])
+            resultRef.current = true
             setResult(booking)
+            onPurchased?.()
         } catch (err) {
             const message = err.message || 'Не удалось оформить покупку.'
             const insufficientFunds =
                 err.status === 409 && /недостаточно средств/i.test(message)
 
             if (insufficientFunds) {
-                // Места остаются свободными, поэтому выбор сохраняем.
+                // Удержание сохраняется до серверного срока истечения.
                 setNeedTopUp(true)
             } else if (err.status === 404 || err.status === 409) {
                 // Места могли занять или сеанс стал недоступен:
@@ -153,13 +226,17 @@ function BookingModal({
 
             setError(message)
         } finally {
+            changing.current = false
             setPurchasing(false)
+            await loadSeats(true)
         }
     }
 
     function getSeatTitle(seat) {
-        const state = seat.isTaken
-            ? 'занято'
+        const state = seat.state === 'held'
+            ? 'удерживается другим пользователем'
+            : seat.isTaken
+            ? 'продано'
             : selectedIds.includes(seat.id)
                 ? 'выбрано'
                 : 'свободно'
@@ -195,7 +272,7 @@ function BookingModal({
                 <h2 id="booking-title">{layout?.movieTitle ?? 'Схема зала'}</h2>
 
                 <p className="booking-session-info">
-                    {formatDate(session.startTime)}, {formatTime(session.startTime)}
+                    {layout && <>{formatDate(layout.startTime)}, {formatTime(layout.startTime)}</>}
                     {' · '}
                     {layout?.hallName ?? session.hallName}
                     {layout?.cinemaName ? ` · ${layout.cinemaName}` : ''}
@@ -283,26 +360,6 @@ function BookingModal({
                             </div>
                         )}
 
-                        <div className="booking-legend">
-                            <span className="booking-legend-item">
-                                <i className="booking-seat-demo" /> свободно
-                            </span>
-                            <span className="booking-legend-item">
-                                <i className="booking-seat-demo selected" /> выбрано
-                            </span>
-                            <span className="booking-legend-item">
-                                <i className="booking-seat-demo taken" /> занято
-                            </span>
-                        </div>
-
-                        <ul className="booking-price-list">
-                            {buildSeatTypes(seats).map((type) => (
-                                <li key={type.name}>
-                                    {type.name} — {formatMoney(type.price)}
-                                </li>
-                            ))}
-                        </ul>
-
                         <div className="booking-screen">Экран</div>
 
                         <div className="booking-hall">
@@ -319,16 +376,16 @@ function BookingModal({
                                         <button
                                             key={seat.id}
                                             type="button"
-                                            className={`booking-seat${
+                                            className={`booking-seat seat-${seatTypeClass(seat.seatTypeName)}${
                                                 selectedIds.includes(seat.id)
                                                     ? ' selected'
                                                     : ''
-                                            }${seat.isTaken ? ' taken' : ''}`}
-                                            disabled={seat.isTaken || purchasing}
+                                            }${seat.state === 'sold' ? ' taken' : ''}${seat.state === 'held' ? ' held' : ''}`}
+                                            disabled={!canSelect || seat.isTaken || purchasing || holding}
                                             aria-pressed={selectedIds.includes(seat.id)}
                                             aria-label={getSeatTitle(seat)}
                                             title={getSeatTitle(seat)}
-                                            onClick={() => toggleSeat(seat)}
+                                            onClick={() => toggleSeat(seat, Date.now())}
                                         >
                                             {seat.seatNumber}
                                         </button>
@@ -336,6 +393,36 @@ function BookingModal({
                                 </div>
                             ))}
                         </div>
+
+                        <div className="booking-legend">
+                            <span className="booking-legend-item">
+                                <i className="booking-seat-demo" /> свободно
+                            </span>
+                            <span className="booking-legend-item">
+                                <i className="booking-seat-demo selected" /> выбрано
+                            </span>
+                            <span className="booking-legend-item">
+                                <i className="booking-seat-demo taken" /> продано
+                            </span>
+                            <span className="booking-legend-item"><i className="booking-seat-demo held" /> удерживается</span>
+                        </div>
+
+                        <ul className="booking-price-list">
+                            {buildSeatTypes(seats).map((type) => (
+                                <li key={type.name} className="booking-type-item">
+                                    <i
+                                        className={`booking-seat-demo seat-${seatTypeClass(type.name)}`}
+                                        aria-hidden="true"
+                                    />
+                                    {type.name} — {formatMoney(type.price)}
+                                </li>
+                            ))}
+                        </ul>
+
+                        {layout.holdBookingId && <p className="booking-hold-timer" role="status">
+                            {remaining > 0 ? 'Места удерживаются ещё ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0') : 'Удержание истекло. Выберите места заново.'}
+                        </p>}
+                        {holding && <p role="status">Сохраняем выбор мест…</p>}
 
                         {error && (
                             <div className="booking-error">
@@ -345,7 +432,7 @@ function BookingModal({
                                     <button
                                         className="booking-button-outline"
                                         type="button"
-                                        onClick={onTopUp}
+                                        onClick={() => onTopUp(layout?.holdBookingId)}
                                     >
                                         Пополнить баланс
                                     </button>
@@ -383,7 +470,7 @@ function BookingModal({
                                         type="button"
                                         onClick={handlePurchase}
                                         disabled={
-                                            purchasing ||
+                                            purchasing || holding || remaining <= 0 ||
                                             !canSelect ||
                                             selectedSeats.length === 0
                                         }

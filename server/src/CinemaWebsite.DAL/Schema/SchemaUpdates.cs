@@ -57,6 +57,8 @@ public static class SchemaUpdates
 
     private static readonly string[] Scripts =
     {
+        DocumentSchema.Create,
+        ReviewSchema.Create,
         AddTicketStatus,
         AddUserAvatar,
         AddTicketVerificationCode,

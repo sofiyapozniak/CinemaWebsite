@@ -3,6 +3,8 @@ namespace CinemaWebsite.BLL.Models.Movies;
 
 public class MovieResponse
 {
+    public List<string> Genres { get; set; } = new();
+
     public long Id { get; set; }
 
     public string Title { get; set; } = null!;
@@ -24,6 +26,8 @@ public class MovieResponse
     public string? Actors { get; set; }
 
     public string PosterUrl { get; set; } = null!;
+
+    public string? YoutubeTrailerId { get; set; }
 
     public string? TrailerUrl { get; set; }
 

@@ -1,3 +1,5 @@
+import { getApiErrorMessage } from './utils/apiErrors'
+export { getApiErrorMessage, getApiFieldErrors } from './utils/apiErrors'
 const API_BASE_URL = (
     import.meta.env.VITE_API_URL || 'http://localhost:8080'
 ).replace(/\/+$/, '')
@@ -16,31 +18,6 @@ export class ApiError extends Error {
 
 // Извлекает понятный текст из тела ошибки в любом из форматов API:
 // { message }, { detail }, { errors: [...] } или { errors: { поле: [...] } }, { title }.
-export function getApiErrorMessage(data, status) {
-    if (typeof data === 'string' && data) return data
-
-    if (data && typeof data === 'object') {
-        if (data.message) return data.message
-        if (data.detail) return data.detail
-
-        if (data.errors) {
-            const items = Array.isArray(data.errors)
-                ? data.errors
-                : Object.values(data.errors).flat()
-
-            const messages = items
-                .map((item) => (typeof item === 'string' ? item : item?.message))
-                .filter(Boolean)
-
-            if (messages.length > 0) return messages.join(' ')
-        }
-
-        if (data.title) return data.title
-    }
-
-    return `Ошибка сервера: ${status}`
-}
-
 export function getAuthToken() {
     return localStorage.getItem('accessToken')
 }
@@ -76,6 +53,7 @@ export async function request(
     try {
         response = await fetch(`${API_BASE_URL}${path}`, {
             method,
+            cache: 'no-store',
             headers,
             body:
                 body === undefined
@@ -134,14 +112,19 @@ export const api = {
         request('/api/Profile/avatar', { method: 'DELETE', auth: true }),
 
     getSessionSeats: (sessionId) =>
-        request(`/api/Bookings/sessions/${sessionId}/seats`),
+        request(`/api/Bookings/sessions/${sessionId}/seats`, { auth: Boolean(getAuthToken()) }),
 
-    purchase: (sessionId, seatIds) =>
+    holdSeats: (sessionId, seatIds, holdBookingId) =>
+        request('/api/Bookings/holds', { method: 'PUT', body: { sessionId, seatIds, holdBookingId }, auth: true }),
+
+    purchase: (sessionId, seatIds, holdBookingId) =>
         request('/api/Bookings', {
             method: 'POST',
-            body: { sessionId, seatIds },
+            body: { sessionId, seatIds, holdBookingId },
             auth: true,
         }),
+
+    getTicket: (id) => request(`/api/Tickets/${id}`, { auth: true }),
 
     getMyTickets: () => request('/api/Bookings/my', { auth: true }),
 

@@ -18,6 +18,40 @@ services:
       timeout: 3s
       retries: 5
 
+  aistor:
+    image: quay.io/minio/aistor/minio:${MINIO_IMAGE_TAG:-RELEASE.2026-09-19T17-05-25Z}
+    profiles: [media]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9001:9001"
+    entrypoint: [/bin/sh, /config/start.sh]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes:
+      - minio_data:/mnt/data
+      - ./docker/minio:/config:ro
+    secrets:
+      - minio_license
+
+  minio-init:
+    image: quay.io/minio/aistor/mc:${MINIO_MC_TAG:-RELEASE.2026-09-19T15-24-59Z}
+    profiles: [media]
+    restart: "no"
+    depends_on:
+      - aistor
+    entrypoint: [/bin/sh, /config/init.sh]
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+    volumes:
+      - ./docker/minio:/config:ro
+    tmpfs:
+      - /tmp/mc
+
   api:
     build:
       context: ./server
@@ -31,7 +65,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+        required: false
     environment:
+      Minio__Enabled: ${MINIO_ENABLED:-false}
+      Minio__Endpoint: http://aistor:9000
+      Minio__AccessKey: ${MINIO_ACCESS_KEY:-}
+      Minio__SecretKey: ${MINIO_SECRET_KEY:-}
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Database: "Host=db;Port=5432;Database=${POSTGRES_DB:-cinema};Username=${POSTGRES_USER:-cinema_user};Password=${POSTGRES_PASSWORD}"
       Cors__AllowedOrigins__0: ${CLIENT_ORIGIN:-http://localhost:5173}
@@ -60,3 +101,10 @@ services:
       - "5173:80"
     depends_on:
       - api
+
+volumes:
+  minio_data:
+
+secrets:
+  minio_license:
+    file: ./secrets/minio.license

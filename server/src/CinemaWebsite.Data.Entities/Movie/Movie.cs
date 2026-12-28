@@ -3,6 +3,10 @@ namespace CinemaWebsite.Data.Entities;
 
 public class Movie
 {
+    public ICollection<Document> Documents { get; set; } = new List<Document>();
+    public string MediaPosterUrl => Documents.FirstOrDefault(x => x.DocumentType == "poster" && x.IsPrimary) is { } poster ? $"/api/documents/{poster.Id}/content" : PosterUrl;
+    public string? MediaTrailerUrl => Documents.FirstOrDefault(x => x.DocumentType == "trailer" && x.IsPrimary) is { } trailer ? $"/api/documents/{trailer.Id}/content" : TrailerUrl;
+
     public long Id { get; set; }
 
     public string Title { get; set; } = null!;

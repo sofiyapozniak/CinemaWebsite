@@ -25,6 +25,8 @@ public class MovieCreateRequest
 
     public IFormFile? Poster { get; set; }
 
+    public string? YoutubeUrl { get; set; }
+
     public IFormFile? Trailer { get; set; }
 
     public DateOnly RentalStart { get; set; }
